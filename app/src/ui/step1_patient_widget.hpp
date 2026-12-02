@@ -15,6 +15,8 @@ class QLabel;
 class QLineEdit;
 class QListWidget;
 class QSpinBox;
+class QTableWidget;
+class QVBoxLayout;
 
 namespace ines::ui {
 
@@ -56,6 +58,9 @@ public:
      */
     void set_read_only(bool ro);
 
+    /** @brief Route of the planned exam (only IA 1st pass changes the risk threshold). */
+    void set_route(ines::domain::VoieAdministration voie);
+
 signals:
     /**
      * @brief Emitted whenever any patient, renal, comorbidity, medication, or allergy field changes.
@@ -68,6 +73,7 @@ private:
     void update_renal_display();
     void update_enabled_states();
     void notify_changed();
+    void update_risk_profile();
     ines::domain::Patient build_patient_snapshot() const;
 
     std::string patient_id_ = "PAT_NEW";
@@ -76,6 +82,7 @@ private:
     std::string allergie_id_ = "ALL_NEW";
     bool loading_ = false;
     bool read_only_ = false;
+    ines::domain::VoieAdministration route_ = ines::domain::VoieAdministration::INTRAVEINEUSE;
 
     // Identity & anthropometry
     QLineEdit* ipp_edit_ = nullptr;
@@ -101,6 +108,14 @@ private:
     QLabel* egfr_rel_label_ = nullptr;
     QLabel* egfr_abs_label_ = nullptr;
     QLabel* renal_validity_badge_ = nullptr;
+    QLabel* egfr_band_label_ = nullptr;
+    QTableWidget* creat_history_table_ = nullptr;
+    QTableWidget* prior_injections_table_ = nullptr;
+    QVBoxLayout* risk_profile_layout_ = nullptr;
+    QWidget* risk_profile_box_ = nullptr;
+    QCheckBox* icu_chk_ = nullptr;
+    QCheckBox* pregnancy_chk_ = nullptr;
+    QCheckBox* seafood_chk_ = nullptr;
 
     // Comorbidities
     QCheckBox* hta_chk_ = nullptr;

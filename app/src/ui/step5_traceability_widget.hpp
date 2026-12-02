@@ -15,6 +15,7 @@ class QDoubleSpinBox;
 class QFrame;
 class QLabel;
 class QLineEdit;
+class QListWidget;
 class QPlainTextEdit;
 class QPushButton;
 class QSpinBox;
@@ -43,11 +44,22 @@ public:
      */
     ines::domain::Injection current_injection() const;
 
+    /** @brief Post-contrast creatinine follow-up as currently entered (R6). */
+    ines::domain::SuiviRenal current_suivi() const;
+
+    /** @brief True if the clinician ticked "low-kV advice discussed and accepted" (R7). */
+    bool low_kv_accepted() const;
+
+    /** @brief Pending follow-up creatinines across exams ("Suivi" list). */
+    void set_pending_followups(const QStringList& lines);
+
 signals:
     /**
      * @brief Emitted when the clinician clicks "Enregistrer Traçabilité".
      */
     void save_traceability_requested();
+    void save_followup_requested();
+    void low_kv_acceptance_changed(bool accepted);
 
 private slots:
     void on_lot_or_volume_changed();
@@ -83,6 +95,7 @@ private:
     void run_simulation(SimScenario scenario);
     void update_twin_banner(const std::optional<ines::ai::TwinSurveillanceReport>& report);
     void update_rtra_status();
+    void refresh_renal_plan();
 
     ines::domain::Examen examen_{};
     std::string injection_id_;
@@ -93,6 +106,13 @@ private:
 
     // Header & validation banner
     QLabel* exam_summary_label_ = nullptr;
+    QLabel* renal_plan_label_ = nullptr;
+    QCheckBox* low_kv_accept_check_ = nullptr;
+    QDoubleSpinBox* suivi_creat_spin_ = nullptr;
+    QDoubleSpinBox* suivi_hours_spin_ = nullptr;
+    QLabel* suivi_result_label_ = nullptr;
+    QPushButton* suivi_save_btn_ = nullptr;
+    QListWidget* pending_followups_list_ = nullptr;
     QLabel* rtra_status_label_ = nullptr;
 
     // Actual administration inputs

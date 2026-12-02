@@ -3,6 +3,7 @@
 #include "ui_helpers.hpp"
 
 #include "core/interop/fhir_exporter.hpp"
+#include "core/renal/renal_assessment.hpp"
 
 #include <QBuffer>
 #include <QCheckBox>
@@ -18,6 +19,8 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QSignalBlocker>
 #include <QMessageBox>
 #include <QPixmap>
 #include <QPlainTextEdit>
@@ -118,6 +121,51 @@ void Step5TraceabilityWidget::setup_ui() {
     content_layout->setContentsMargins(2, 2, 6, 6);
     content_layout->setSpacing(12);
 
+    // 0. Renal prevention plan + post-contrast follow-up (R4, R6, R7)
+    auto* renal_group = new QGroupBox(
+        QStringLiteral("0. Plan de prévention de l'IRA post-contraste & suivi (proposition — validation clinicien)"),
+        content);
+    auto* renal_layout = new QVBoxLayout(renal_group);
+    renal_plan_label_ = new QLabel(renal_group);
+    renal_plan_label_->setWordWrap(true);
+    renal_plan_label_->setTextFormat(Qt::RichText);
+    renal_layout->addWidget(renal_plan_label_);
+    low_kv_accept_check_ = new QCheckBox(
+        QStringLiteral("Conseil basse tension discuté avec le radiologue/physicien et retenu (tracé)"), renal_group);
+    renal_layout->addWidget(low_kv_accept_check_);
+
+    auto* suivi_row = new QHBoxLayout();
+    suivi_creat_spin_ = new QDoubleSpinBox(renal_group);
+    suivi_creat_spin_->setRange(0.0, 2000.0);
+    suivi_creat_spin_->setDecimals(0);
+    suivi_creat_spin_->setSpecialValueText(QStringLiteral("Non renseignée"));
+    suivi_creat_spin_->setSuffix(QStringLiteral(" µmol/L"));
+    suivi_hours_spin_ = new QDoubleSpinBox(renal_group);
+    suivi_hours_spin_->setRange(0.0, 240.0);
+    suivi_hours_spin_->setDecimals(0);
+    suivi_hours_spin_->setValue(48.0);
+    suivi_hours_spin_->setSuffix(QStringLiteral(" h après l'injection"));
+    suivi_save_btn_ = new QPushButton(QStringLiteral("Enregistrer la créatinine de contrôle"), renal_group);
+    suivi_row->addWidget(new QLabel(QStringLiteral("Créatinine de contrôle :"), renal_group));
+    suivi_row->addWidget(suivi_creat_spin_);
+    suivi_row->addWidget(suivi_hours_spin_);
+    suivi_row->addWidget(suivi_save_btn_);
+    suivi_row->addStretch();
+    renal_layout->addLayout(suivi_row);
+    suivi_result_label_ = new QLabel(renal_group);
+    suivi_result_label_->setWordWrap(true);
+    suivi_result_label_->setTextFormat(Qt::RichText);
+    renal_layout->addWidget(suivi_result_label_);
+
+    renal_layout->addWidget(new QLabel(QStringLiteral("<b>Suivi</b> — créatinines de contrôle en attente :"), renal_group));
+    pending_followups_list_ = new QListWidget(renal_group);
+    pending_followups_list_->setMaximumHeight(90);
+    renal_layout->addWidget(pending_followups_list_);
+    content_layout->addWidget(renal_group);
+
+    connect(suivi_save_btn_, &QPushButton::clicked, this, &Step5TraceabilityWidget::save_followup_requested);
+    connect(low_kv_accept_check_, &QCheckBox::toggled, this, &Step5TraceabilityWidget::low_kv_acceptance_changed);
+
     // 1. Administration & Traceability Group
     auto* admin_group = new QGroupBox(
         QStringLiteral("1. Traçabilité de l'administration & pharmacovigilance (R-TRA-01 .. R-TRA-03)"), content);
@@ -210,7 +258,7 @@ void Step5TraceabilityWidget::setup_ui() {
 
     // 2. Digital Twin Surveillance CT Group
     auto* twin_group = new QGroupBox(
-        QStringLiteral("2. Jumeau Numérique · Surveillance CT (PatientDigitalTwin)"), content);
+        QStringLiteral("2. Jumeau Numérique · Surveillance CT — simulation pédagogique, non validée"), content);
     auto* twin_layout = new QVBoxLayout(twin_group);
     twin_layout->setSpacing(10);
 
@@ -349,6 +397,16 @@ void Step5TraceabilityWidget::setup_ui() {
 
 void Step5TraceabilityWidget::load_examen(const ines::domain::Examen& examen) {
     examen_ = examen;
+    {
+        const QSignalBlocker b1(suivi_creat_spin_);
+        const QSignalBlocker b2(suivi_hours_spin_);
+        const QSignalBlocker b3(low_kv_accept_check_);
+        suivi_creat_spin_->setValue(examen_.suivi.creatinine_controle_umol_l.value_or(0.0));
+        suivi_hours_spin_->setValue(examen_.suivi.heures_apres_injection > 0.0 ? examen_.suivi.heures_apres_injection
+                                                                                : 48.0);
+        low_kv_accept_check_->setChecked(examen_.conseil_bas_kv_accepte);
+    }
+    refresh_renal_plan();
 
     const QString patient_name = examen_.patient.nom_complet.empty()
                                      ? QStringLiteral("Patient non renseigné")
@@ -523,6 +581,8 @@ ines::domain::Examen Step5TraceabilityWidget::build_examen_snapshot() const {
     ines::domain::Examen snap = examen_;
     snap.workflow_step = "TRACABILITE";
     snap.injection = current_injection();
+    snap.suivi = current_suivi();
+    snap.conseil_bas_kv_accepte = low_kv_accepted();
     return snap;
 }
 
@@ -840,6 +900,65 @@ void Step5TraceabilityWidget::on_save_clicked() {
     emit save_traceability_requested();
 }
 
+ines::domain::SuiviRenal Step5TraceabilityWidget::current_suivi() const {
+    ines::domain::SuiviRenal s = examen_.suivi;
+    if (suivi_creat_spin_->value() > 0.0) {
+        s.creatinine_controle_umol_l = suivi_creat_spin_->value();
+        s.heures_apres_injection = suivi_hours_spin_->value();
+    } else {
+        s.creatinine_controle_umol_l.reset();
+    }
+    return s;
+}
+
+bool Step5TraceabilityWidget::low_kv_accepted() const {
+    return low_kv_accept_check_->isChecked();
+}
+
+void Step5TraceabilityWidget::set_pending_followups(const QStringList& lines) {
+    pending_followups_list_->clear();
+    if (lines.isEmpty()) {
+        pending_followups_list_->addItem(QStringLiteral("Aucun contrôle en attente."));
+        return;
+    }
+    pending_followups_list_->addItems(lines);
+}
+
+void Step5TraceabilityWidget::refresh_renal_plan() {
+    const auto plan = ines::renal::plan_prevention(examen_);
+    QString html = QStringLiteral("<ul style='margin:0'>");
+    for (const auto& l : plan.lignes) {
+        html += QStringLiteral("<li>%1 <span style='color:#64748b'>[%2]</span></li>")
+                    .arg(QString::fromStdString(l.texte).toHtmlEscaped(),
+                         QString::fromStdString(l.source_key).toHtmlEscaped());
+    }
+    html += QStringLiteral("</ul>");
+    renal_plan_label_->setText(html);
+    low_kv_accept_check_->setVisible(plan.conseil_bas_kv);
+
+    const auto& base = examen_.patient.dossier.bilan_renal.creatinine_umol_l;
+    if (!examen_.suivi.creatinine_controle_umol_l.has_value()) {
+        suivi_result_label_->setText(plan.suivi_creatinine
+                                         ? QStringLiteral("<b style='color:#b45309'>Contrôle à 48–72 h à programmer.</b>")
+                                         : QString());
+    } else if (!base.has_value()) {
+        suivi_result_label_->setText(QStringLiteral(
+            "Pas de créatinine pré-examen : la comparaison KDIGO est impossible (valeur de référence manquante)."));
+    } else {
+        const auto r = ines::renal::evaluer_suivi_post_contraste(*base, *examen_.suivi.creatinine_controle_umol_l,
+                                                                 examen_.suivi.heures_apres_injection);
+        suivi_result_label_->setText(
+            r.ira ? QStringLiteral("<b style='color:#b42318'>IRA associée au produit de contraste (CA-AKI), stade %1 — "
+                                   "causalité non établie (×%2, +%3 µmol/L).</b>")
+                        .arg(r.stade)
+                        .arg(r.ratio, 0, 'f', 2)
+                        .arg(r.delta_umol_l, 0, 'f', 0)
+                  : QStringLiteral("<b style='color:#027a48'>Pas d'IRA post-contraste (×%1, +%2 µmol/L).</b>")
+                        .arg(r.ratio, 0, 'f', 2)
+                        .arg(r.delta_umol_l, 0, 'f', 0));
+    }
+}
+
 void Step5TraceabilityWidget::on_export_pdf() {
     const ines::domain::Examen snap = build_examen_snapshot();
     const QString default_name =
@@ -894,12 +1013,27 @@ void Step5TraceabilityWidget::on_export_pdf() {
                                     : QStringLiteral("Active");
             rules_rows += QStringLiteral(
                 "<tr><td>%1</td><td>%2</td><td>%3</td><td>%4 %5</td></tr>")
-                .arg(esc(ev.regle_code),
+                .arg(esc(ev.regle_code + (ev.version.empty() ? "" : " v" + ev.version) +
+                         (ev.source_key.empty() ? "" : " [" + ev.source_key + "]")),
                      niveau_alerte_fr(ev.niveau),
                      esc(ev.message_fr),
                      ack,
                      ev.motif_acquittement.empty() ? QString{} : QStringLiteral("(%1)").arg(esc(ev.motif_acquittement)));
         }
+    }
+
+    QString plan_html = QStringLiteral("<h2>Plan de prévention de l'IRA post-contraste (proposition)</h2><ul>");
+    for (const auto& l : ines::renal::plan_prevention(snap).lignes) {
+        plan_html += QStringLiteral("<li>%1 [%2]</li>").arg(esc(l.texte), esc(l.source_key));
+    }
+    plan_html += QStringLiteral("</ul>");
+    if (snap.suivi.creatinine_controle_umol_l.has_value()) {
+        plan_html += QStringLiteral("<p><b>Créatinine de contrôle :</b> %1 µmol/L à %2 h</p>")
+                         .arg(QString::number(*snap.suivi.creatinine_controle_umol_l, 'f', 0),
+                              QString::number(snap.suivi.heures_apres_injection, 'f', 0));
+    }
+    if (snap.conseil_bas_kv_accepte) {
+        plan_html += QStringLiteral("<p>Conseil basse tension discuté et retenu par le clinicien.</p>");
     }
 
     QString twin_html;
@@ -965,6 +1099,7 @@ void Step5TraceabilityWidget::on_export_pdf() {
         "<tr><th>Observations</th><td colspan='3'>%30</td></tr>"
         "</table>"
         "%31"
+        "<p class='meta'>Jumeau numérique : simulation pédagogique non validée cliniquement.</p>"
         "<p class='meta' style='margin-top:14px;'>Prescripteur : %32  |  Signature SHA-256 : %33</p>"
         "</body></html>")
         .arg(QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy HH:mm")),
@@ -1004,7 +1139,7 @@ void Step5TraceabilityWidget::on_export_pdf() {
                  ? QStringLiteral("OUI (Grade %1)").arg(inj.grade_ring_messmer_incident)
                  : QStringLiteral("Aucun"),
              inj.incidents_description.empty() ? QStringLiteral("RAS") : esc(inj.incidents_description),
-             twin_html,
+             plan_html + twin_html,
              snap.medecin_prescripteur_nom.empty() ? QStringLiteral("—") : esc(snap.medecin_prescripteur_nom),
              snap.signature_sha256.empty() ? QStringLiteral("Non signé") : esc(snap.signature_sha256));
 

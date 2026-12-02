@@ -16,6 +16,7 @@
 #include <numeric>
 
 #include "core/rules/rules_engine.hpp"
+#include "ui/provenance_dialog.hpp"
 
 namespace ines::ui {
 namespace {
@@ -353,6 +354,19 @@ QWidget* Step4VerificationWidget::create_alert_card(std::size_t eval_index) {
     source_lbl->setStyleSheet(
         QStringLiteral("color: #475569; font-size: 11px; font-style: italic; border: none;"));
     header_row->addWidget(source_lbl);
+
+    auto* why_btn = new QPushButton(QStringLiteral("Pourquoi ?"), card);
+    why_btn->setObjectName(QStringLiteral("whyButton"));
+    why_btn->setCursor(Qt::PointingHandCursor);
+    why_btn->setStyleSheet(QStringLiteral(
+        "QPushButton { background: transparent; border: 1px solid #94a3b8; border-radius: 10px; "
+        "padding: 2px 10px; color: #1e3a5f; font-size: 11px; font-weight: 600; }"
+        "QPushButton:hover { background: #e2e8f0; }"));
+    const std::string rule_code = ev.regle_code;
+    connect(why_btn, &QPushButton::clicked, this, [this, rule_code]() {
+        make_rule_provenance_dialog(this, rule_code)->open();
+    });
+    header_row->addWidget(why_btn);
     layout->addLayout(header_row);
 
     // Clinical message

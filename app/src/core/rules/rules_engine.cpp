@@ -763,4 +763,24 @@ bool RulesEngine::validate_examen(
     return true;
 }
 
+std::map<std::string, Reference> load_references(const std::string& path) {
+    std::map<std::string, Reference> out;
+    QFile file(QString::fromStdString(path));
+    if (!file.open(QIODevice::ReadOnly)) {
+        return out;
+    }
+    for (const QJsonValue& v : QJsonDocument::fromJson(file.readAll()).array()) {
+        const QJsonObject o = v.toObject();
+        Reference r;
+        r.key = o.value("key").toString().toStdString();
+        r.citation = o.value("citation_vancouver").toString().toStdString();
+        r.doi = o.value("doi").toString().toStdString();
+        r.pmid = o.value("pmid").toString().toStdString();
+        r.note = o.value("note").toString().toStdString();
+        r.verified = o.value("verified").toBool();
+        out[r.key] = r;
+    }
+    return out;
+}
+
 } // namespace ines::rules

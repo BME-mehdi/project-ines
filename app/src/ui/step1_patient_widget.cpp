@@ -3,6 +3,7 @@
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDate>
+#include <QDateTime>
 #include <QDateEdit>
 #include <QDoubleSpinBox>
 #include <QFormLayout>
@@ -15,13 +16,19 @@
 #include <QListWidget>
 #include <QScrollArea>
 #include <QSignalBlocker>
+#include <QPushButton>
 #include <QSpinBox>
+#include <QTableWidget>
+#include <QHeaderView>
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <functional>
 #include <set>
 
 #include "core/math/clinical_math.hpp"
+#include "core/renal/renal_assessment.hpp"
+#include "ui/provenance_dialog.hpp"
 
 namespace ines::ui {
 
@@ -69,6 +76,58 @@ std::vector<std::string> collect_checked_ids(const QListWidget* list) {
     return out;
 }
 
+QTableWidget* make_editable_table(QWidget* parent, const QStringList& headers) {
+    auto* table = new QTableWidget(0, headers.size(), parent);
+    table->setHorizontalHeaderLabels(headers);
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    table->verticalHeader()->setVisible(false);
+    table->setMaximumHeight(130);
+    return table;
+}
+
+QString cell_text(const QTableWidget* t, int r, int c) {
+    const auto* item = t->item(r, c);
+    return item ? item->text().trimmed() : QString();
+}
+
+double cell_double(const QTableWidget* t, int r, int c, double fallback) {
+    bool ok = false;
+    const double v = cell_text(t, r, c).replace(QLatin1Char(','), QLatin1Char('.')).toDouble(&ok);
+    return ok ? v : fallback;
+}
+
+void append_row(QTableWidget* t, const QStringList& values) {
+    const int r = t->rowCount();
+    t->insertRow(r);
+    for (int c = 0; c < values.size(); ++c) t->setItem(r, c, new QTableWidgetItem(values[c]));
+}
+
+QWidget* table_with_buttons(QWidget* parent, QTableWidget* table, const QStringList& new_row,
+                            const std::function<void()>& on_change) {
+    auto* box = new QWidget(parent);
+    auto* v = new QVBoxLayout(box);
+    v->setContentsMargins(0, 0, 0, 0);
+    v->addWidget(table);
+    auto* row = new QHBoxLayout();
+    auto* add = new QPushButton(QStringLiteral("+ Ajouter"), box);
+    auto* del = new QPushButton(QStringLiteral("− Supprimer la ligne"), box);
+    row->addWidget(add);
+    row->addWidget(del);
+    row->addStretch();
+    v->addLayout(row);
+    QObject::connect(add, &QPushButton::clicked, box, [table, new_row, on_change]() {
+        append_row(table, new_row);
+        on_change();
+    });
+    QObject::connect(del, &QPushButton::clicked, box, [table, on_change]() {
+        const int r = table->currentRow() >= 0 ? table->currentRow() : table->rowCount() - 1;
+        if (r >= 0) table->removeRow(r);
+        on_change();
+    });
+    QObject::connect(table, &QTableWidget::itemChanged, box, [on_change](QTableWidgetItem*) { on_change(); });
+    return box;
+}
+
 } // namespace
 
 Step1PatientWidget::Step1PatientWidget(QWidget* parent) : QWidget(parent) {
@@ -112,7 +171,7 @@ void Step1PatientWidget::setup_ui() {
         QStringLiteral("Consentement éclairé patient ou tuteur recueilli (Loi tunisienne n° 2004-63)"),
         legal_group);
     vital_emergency_chk_ = new QCheckBox(
-        QStringLiteral("Urgence vitale (AVC / Alerte thrombolyse-thrombectomie)"),
+        QStringLiteral("Code AVC / urgence vitale (alerte thrombolyse-thrombectomie)"),
         legal_group);
     vital_emergency_chk_->setObjectName(QStringLiteral("vitalUrgency"));
 
@@ -256,7 +315,27 @@ void Step1PatientWidget::setup_ui() {
     egfr_grid->addWidget(renal_validity_badge_, 1, 3);
 
     renal_vbox->addWidget(egfr_bar);
+
+    egfr_band_label_ = new QLabel(renal_group);
+    egfr_band_label_->setWordWrap(true);
+    egfr_band_label_->setTextFormat(Qt::RichText);
+    renal_vbox->addWidget(egfr_band_label_);
+
+    renal_vbox->addWidget(new QLabel(
+        QStringLiteral("Historique de créatinine (≥ 2 valeurs datées → détection d'IRA en cours, KDIGO 2012) :"),
+        renal_group));
+    creat_history_table_ = make_editable_table(
+        renal_group, {QStringLiteral("Date-heure (AAAA-MM-JJTHH:MM)"), QStringLiteral("Créatinine (µmol/L)")});
+    renal_vbox->addWidget(table_with_buttons(
+        renal_group, creat_history_table_,
+        {QDateTime::currentDateTime().toString(QStringLiteral("yyyy-MM-ddTHH:mm")), QStringLiteral("80")},
+        [this]() { update_renal_display(); notify_changed(); }));
     main_layout->addWidget(renal_group);
+
+    risk_profile_box_ = new QGroupBox(QStringLiteral("Profil de risque rénal (IRA post-contraste)"), content);
+    risk_profile_layout_ = new QVBoxLayout(risk_profile_box_);
+    risk_profile_layout_->setSpacing(4);
+    main_layout->addWidget(risk_profile_box_);
 
     // 4. Comorbidities & Medications side-by-side
     auto* risk_row = new QHBoxLayout();
@@ -275,6 +354,8 @@ void Step1PatientWidget::setup_ui() {
     heart_failure_chk_ = new QCheckBox(QStringLiteral("Insuffisance cardiaque"), comorb_group);
     overload_chk_ = new QCheckBox(QStringLiteral("Risque surcharge hydrosodée"), comorb_group);
     hepatic_chk_ = new QCheckBox(QStringLiteral("Insuffisance hépatique"), comorb_group);
+    icu_chk_ = new QCheckBox(QStringLiteral("Patient de réanimation"), comorb_group);
+    pregnancy_chk_ = new QCheckBox(QStringLiteral("Grossesse"), comorb_group);
 
     dialysis_combo_ = new QComboBox(comorb_group);
     dialysis_combo_->addItem(QStringLiteral("Aucune dialyse"), static_cast<int>(ines::domain::DialyseType::NONE));
@@ -293,8 +374,10 @@ void Step1PatientWidget::setup_ui() {
     comorb_grid->addWidget(heart_failure_chk_, 3, 1);
     comorb_grid->addWidget(overload_chk_, 4, 0);
     comorb_grid->addWidget(hepatic_chk_, 4, 1);
-    comorb_grid->addWidget(new QLabel(QStringLiteral("Statut dialyse :"), comorb_group), 5, 0);
-    comorb_grid->addWidget(dialysis_combo_, 5, 1);
+    comorb_grid->addWidget(icu_chk_, 5, 0);
+    comorb_grid->addWidget(pregnancy_chk_, 5, 1);
+    comorb_grid->addWidget(new QLabel(QStringLiteral("Statut dialyse :"), comorb_group), 6, 0);
+    comorb_grid->addWidget(dialysis_combo_, 6, 1);
 
     auto* med_group = new QGroupBox(QStringLiteral("Traitements & Exposition iodée récente"), content);
     auto* med_layout = new QVBoxLayout(med_group);
@@ -322,6 +405,15 @@ void Step1PatientWidget::setup_ui() {
     med_layout->addWidget(diuretiques_chk_);
     med_layout->addSpacing(6);
     med_layout->addLayout(icm_row);
+    med_layout->addWidget(new QLabel(QStringLiteral("Injections iodées des 72 dernières heures (cumul d'iode) :"),
+                                     med_group));
+    prior_injections_table_ = make_editable_table(
+        med_group, {QStringLiteral("Examen"), QStringLiteral("Heures avant"), QStringLiteral("Volume (mL)"),
+                    QStringLiteral("mg I/mL")});
+    med_layout->addWidget(table_with_buttons(
+        med_group, prior_injections_table_,
+        {QStringLiteral("Angioscanner TSA"), QStringLiteral("1"), QStringLiteral("80"), QStringLiteral("350")},
+        [this]() { notify_changed(); }));
     med_layout->addStretch(1);
 
     risk_row->addWidget(comorb_group, 3);
@@ -337,6 +429,10 @@ void Step1PatientWidget::setup_ui() {
         QStringLiteral("Hypersensibilité documentée à un produit de contraste iodé"),
         allergy_group);
     allergy_vbox->addWidget(allergy_chk_);
+    seafood_chk_ = new QCheckBox(
+        QStringLiteral("Allergie déclarée aux fruits de mer / « allergie à l'iode » (n'est pas une allergie aux PCI)"),
+        allergy_group);
+    allergy_vbox->addWidget(seafood_chk_);
 
     allergy_details_box_ = new QWidget(allergy_group);
     auto* details_grid = new QGridLayout(allergy_details_box_);
@@ -447,7 +543,8 @@ void Step1PatientWidget::setup_ui() {
 
     for (auto* chk : {hta_chk_, diabete_chk_, myelome_chk_, renal_path_chk_, aki_chk_,
                       dehydration_chk_, heart_failure_chk_, overload_chk_, hepatic_chk_,
-                      metformine_chk_, ains_chk_, iec_ara2_chk_, diuretiques_chk_}) {
+                      metformine_chk_, ains_chk_, iec_ara2_chk_, diuretiques_chk_,
+                      icu_chk_, pregnancy_chk_, seafood_chk_}) {
         connect(chk, &QCheckBox::toggled, this, connect_notify);
     }
     connect(dialysis_combo_, &QComboBox::currentIndexChanged, this, [this](int) { notify_changed(); });
@@ -600,6 +697,23 @@ void Step1PatientWidget::load_patient(const ines::domain::Patient& p) {
         heart_failure_chk_->setChecked(p.dossier.insuffisance_cardiaque);
         overload_chk_->setChecked(p.dossier.risque_surcharge_hydrosodee);
         hepatic_chk_->setChecked(p.dossier.insuffisance_hepatique);
+        const QSignalBlocker b11(icu_chk_);
+        const QSignalBlocker b12(pregnancy_chk_);
+        icu_chk_->setChecked(p.dossier.reanimation);
+        pregnancy_chk_->setChecked(p.dossier.grossesse);
+        const QSignalBlocker b13(creat_history_table_);
+        const QSignalBlocker b14(prior_injections_table_);
+        creat_history_table_->setRowCount(0);
+        for (const auto& m : p.dossier.historique_creatinine) {
+            append_row(creat_history_table_, {QString::fromStdString(m.date_heure_iso),
+                                              QString::number(m.creatinine_umol_l, 'f', 0)});
+        }
+        prior_injections_table_->setRowCount(0);
+        for (const auto& inj : p.dossier.injections_72h) {
+            append_row(prior_injections_table_,
+                       {QString::fromStdString(inj.libelle), QString::number(inj.heures_avant, 'g', 4),
+                        QString::number(inj.volume_ml, 'g', 4), QString::number(inj.concentration_mg_i_ml, 'g', 4)});
+        }
         const int d_idx = dialysis_combo_->findData(static_cast<int>(p.dossier.dialyse));
         dialysis_combo_->setCurrentIndex(d_idx >= 0 ? d_idx : 0);
     }
@@ -635,6 +749,8 @@ void Step1PatientWidget::load_patient(const ines::domain::Patient& p) {
 
         const auto& al = p.dossier.allergie;
         allergy_chk_->setChecked(al.hypersensibilite_iode_documentee);
+        const QSignalBlocker b8(seafood_chk_);
+        seafood_chk_->setChecked(al.allergie_fruits_de_mer_ou_iode);
 
         if (!al.culprit_product_id.empty()) {
             int idx = culprit_product_combo_->findData(QString::fromStdString(al.culprit_product_id));
@@ -696,6 +812,20 @@ ines::domain::Patient Step1PatientWidget::build_patient_snapshot() const {
     p.dossier.risque_surcharge_hydrosodee = overload_chk_->isChecked();
     p.dossier.insuffisance_hepatique = hepatic_chk_->isChecked();
     p.dossier.dialyse = static_cast<ines::domain::DialyseType>(dialysis_combo_->currentData().toInt());
+    p.dossier.reanimation = icu_chk_->isChecked();
+    p.dossier.grossesse = pregnancy_chk_->isChecked();
+    for (int r = 0; r < creat_history_table_->rowCount(); ++r) {
+        const double v = cell_double(creat_history_table_, r, 1, 0.0);
+        const QString dt = cell_text(creat_history_table_, r, 0);
+        if (v > 0.0 && !dt.isEmpty()) p.dossier.historique_creatinine.push_back({dt.toStdString(), v});
+    }
+    for (int r = 0; r < prior_injections_table_->rowCount(); ++r) {
+        const double vol = cell_double(prior_injections_table_, r, 2, 0.0);
+        if (vol <= 0.0) continue;
+        p.dossier.injections_72h.push_back({cell_text(prior_injections_table_, r, 0).toStdString(),
+                                            cell_double(prior_injections_table_, r, 1, 0.0), vol,
+                                            cell_double(prior_injections_table_, r, 3, 350.0)});
+    }
 
     p.dossier.metformine = metformine_chk_->isChecked();
     p.dossier.ains = ains_chk_->isChecked();
@@ -730,6 +860,7 @@ ines::domain::Patient Step1PatientWidget::build_patient_snapshot() const {
     al.reaction_description = reaction_desc_edit_->text().trimmed().toStdString();
     al.skin_negative_ids = collect_checked_ids(skin_neg_list_);
     al.skin_positive_ids = collect_checked_ids(skin_pos_list_);
+    al.allergie_fruits_de_mer_ou_iode = seafood_chk_->isChecked();
 
     ines::math::update_patient_renal_calculations(p);
     return p;
@@ -782,9 +913,11 @@ void Step1PatientWidget::update_enabled_states() {
     for (auto* chk : {hta_chk_, diabete_chk_, myelome_chk_, renal_path_chk_, aki_chk_,
                       dehydration_chk_, heart_failure_chk_, overload_chk_, hepatic_chk_,
                       metformine_chk_, ains_chk_, iec_ara2_chk_, diuretiques_chk_,
-                      recent_icm_chk_, allergy_chk_}) {
+                      recent_icm_chk_, allergy_chk_, icu_chk_, pregnancy_chk_, seafood_chk_}) {
         chk->setEnabled(editable);
     }
+    creat_history_table_->setEnabled(editable);
+    prior_injections_table_->setEnabled(editable);
     dialysis_combo_->setEnabled(editable);
     hours_since_icm_spin_->setReadOnly(read_only_);
     hours_since_icm_spin_->setEnabled(recent_icm_chk_->isChecked());
@@ -802,6 +935,36 @@ void Step1PatientWidget::update_enabled_states() {
 void Step1PatientWidget::update_renal_display() {
     const auto p = build_patient_snapshot();
     const auto& br = p.dossier.bilan_renal;
+
+    {
+        ines::domain::Examen ex;
+        ex.patient = p;
+        ex.urgence_vitale = vital_emergency_chk_->isChecked();
+        ex.protocole.voie = route_;
+        const auto band = ines::renal::bande_dfg(ines::renal::dfg_relatif(ex), p.dossier.dialyse);
+        const auto kdigo = ines::renal::evaluer_kdigo_historique(p.dossier.historique_creatinine);
+        QString html = QStringLiteral("<b>Bande :</b> %1").arg(QString::fromStdString(ines::renal::libelle_bande(band)));
+        if (band == ines::renal::BandeDFG::DE_30_A_44) {
+            html += QStringLiteral(" — aucune action en IV, sauf réanimation (ESUR, information)");
+        }
+        if (kdigo.ira) {
+            html += QStringLiteral(
+                "<br><span style='color:#b42318;font-weight:700'>IRA en cours (KDIGO stade %1 : %2 ; ×%3, +%4 µmol/L) — "
+                "DFGe NON FIABLE, créatinine non stable.</span>")
+                        .arg(kdigo.stade)
+                        .arg(QString::fromStdString(kdigo.critere))
+                        .arg(kdigo.ratio, 0, 'f', 2)
+                        .arg(kdigo.delta_umol_l, 0, 'f', 0);
+            if (const auto k = ines::renal::dfg_cinetique_historique(ex)) {
+                html += QStringLiteral(
+                            "<br><span style='color:#1d4ed8'>DFG cinétique (Chen 2013, information) : ≈ %1 mL/min "
+                            "— hypothèse : hausse max 0,5 L/kg (Chen &amp; Chiaramonte 2019).</span>")
+                            .arg(*k, 0, 'f', 0);
+            }
+        }
+        egfr_band_label_->setText(html);
+    }
+    update_risk_profile();
 
     if (br.formule == ines::domain::FormuleEDFG::SCHWARTZ_2009_PEDIATRIQUE) {
         formula_label_->setText(QStringLiteral("Schwartz révisée 2009 (< 18 ans)"));
@@ -855,8 +1018,63 @@ void Step1PatientWidget::update_renal_display() {
 
 void Step1PatientWidget::notify_changed() {
     if (!loading_) {
+        update_risk_profile();
         emit patient_changed();
     }
+}
+
+void Step1PatientWidget::set_route(ines::domain::VoieAdministration voie) {
+    route_ = voie;
+    update_risk_profile();
+}
+
+void Step1PatientWidget::update_risk_profile() {
+    if (risk_profile_layout_ == nullptr) return;
+    while (auto* item = risk_profile_layout_->takeAt(0)) {
+        if (auto* w = item->widget()) w->deleteLater();
+        delete item;
+    }
+    ines::domain::Examen ex;
+    ex.patient = build_patient_snapshot();
+    ex.urgence_vitale = vital_emergency_chk_->isChecked();
+    ex.protocole.voie = route_;
+
+    auto add_line = [this](const ines::renal::FacteurRisque& f) {
+        auto* row = new QWidget(risk_profile_box_);
+        auto* h = new QHBoxLayout(row);
+        h->setContentsMargins(4, 0, 4, 0);
+        const QString mark = f.independant ? (f.present ? QStringLiteral("☑") : QStringLiteral("☐"))
+                                           : (f.present ? QStringLiteral("●") : QStringLiteral("○"));
+        auto* label = new QLabel(QStringLiteral("%1  %2").arg(mark, QString::fromStdString(f.libelle)), row);
+        QString style = QStringLiteral("font-size: 12.5px; border: none; ");
+        if (!f.independant) style += QStringLiteral("color: #94a3b8;");
+        else if (f.present) style += QStringLiteral("color: #b42318; font-weight: 700;");
+        else style += QStringLiteral("color: #334155;");
+        label->setStyleSheet(style);
+        auto* why = new QPushButton(QStringLiteral("Pourquoi ?"), row);
+        why->setStyleSheet(QStringLiteral(
+            "QPushButton { background: transparent; border: 1px solid #cbd5e1; border-radius: 9px; "
+            "padding: 1px 8px; color: #1e3a5f; font-size: 11px; }"));
+        const QString title = QString::fromStdString(f.libelle);
+        const QString expl = QString::fromStdString(f.explication);
+        const std::string key = f.source_key;
+        connect(why, &QPushButton::clicked, this, [this, title, expl, key]() {
+            make_source_provenance_dialog(this, title, expl, key)->open();
+        });
+        h->addWidget(label, 1);
+        h->addWidget(why);
+        risk_profile_layout_->addWidget(row);
+    };
+
+    const auto facteurs = ines::renal::profil_risque(ex);
+    auto* t1 = new QLabel(QStringLiteral("<b>Facteurs de risque d'IRA-PC</b> (CIRTACI V2.4)"), risk_profile_box_);
+    risk_profile_layout_->addWidget(t1);
+    for (const auto& f : facteurs) if (f.independant) add_line(f);
+    auto* t2 = new QLabel(QStringLiteral("<b style='color:#64748b'>Évalués mais non facteurs indépendants</b> "
+                                         "<span style='color:#94a3b8'>(questions de dépistage)</span>"),
+                          risk_profile_box_);
+    risk_profile_layout_->addWidget(t2);
+    for (const auto& f : facteurs) if (!f.independant) add_line(f);
 }
 
 } // namespace ines::ui

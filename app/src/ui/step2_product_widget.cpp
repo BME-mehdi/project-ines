@@ -221,7 +221,7 @@ void Step2ProductWidget::setup_ui() {
 
     auto* disclaimer = new QLabel(
         QStringLiteral(
-            "Avertissement CIRTACI / ESUR : L'assistant ML classe les alternatives à titre d'aide "
+            "<b>Prototype, données synthétiques — non validé.</b> Avertissement CIRTACI / ESUR : L'assistant ML classe les alternatives à titre d'aide "
             "à la décision selon les clusters d'épitopes (Lerondeau et al.) et l'anamnèse saisie. "
             "Il ne remplace ni le jugement du radiologue sénior ni le bilan allergologique par tests cutanés. "
             "En cas d'antécédent Grade 3–4, le chariot d'urgence doit être prêt avant toute injection."),

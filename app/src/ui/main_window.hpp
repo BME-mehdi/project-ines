@@ -62,6 +62,8 @@ private slots:
     void on_back_to_protocol_requested();
     void on_validate_and_sign_requested();
     void on_save_traceability_requested();
+    void on_save_followup_requested();
+    void on_low_kv_acceptance_changed(bool accepted);
 
     void on_export_cds_hooks_clicked();
     void on_export_fhir_r4_clicked();
@@ -78,6 +80,7 @@ private:
     void persist_current_patient_if_editable();
     void reevaluate_rules();
     void apply_rbac_and_status();
+    void refresh_pending_followups();
     void update_stepper_styles(int active_step);
     std::string today_iso_date() const;
     std::string now_iso_utc() const;

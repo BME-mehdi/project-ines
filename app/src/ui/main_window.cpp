@@ -1,4 +1,6 @@
 #include "ui/main_window.hpp"
+#include "ui/provenance_dialog.hpp"
+#include "core/renal/renal_assessment.hpp"
 
 #include <QComboBox>
 #include <QDate>
@@ -121,6 +123,10 @@ MainWindow::MainWindow(ines::storage::Database& db,
 
     products_ = db_.list_products();
     patients_ = db_.list_patients();
+
+    set_provenance_catalog(rules_engine_.rule_definitions(),
+                           ines::rules::load_references(
+                               (data_dir_.empty() ? std::string("data") : data_dir_) + "/references.json"));
 
     setup_ui();
 
@@ -267,6 +273,11 @@ void MainWindow::setup_ui() {
             this, &MainWindow::on_validate_and_sign_requested);
     connect(step5_, &Step5TraceabilityWidget::save_traceability_requested,
             this, &MainWindow::on_save_traceability_requested);
+    connect(step5_, &Step5TraceabilityWidget::save_followup_requested,
+            this, &MainWindow::on_save_followup_requested);
+    connect(step5_, &Step5TraceabilityWidget::low_kv_acceptance_changed,
+            this, &MainWindow::on_low_kv_acceptance_changed);
+    refresh_pending_followups();
 
     update_stepper_styles(0);
 }
@@ -404,6 +415,7 @@ void MainWindow::sync_from_inputs() {
 
     examen_.protocole = step3_->current_protocol();
     examen_.type = examen_.protocole.type_examen;
+    step1_->set_route(examen_.protocole.voie);
 }
 
 void MainWindow::persist_current_patient_if_editable() {
@@ -592,6 +604,11 @@ void MainWindow::on_validate_and_sign_requested() {
         examen_.date_signature_iso + "|" + std::to_string(examen_.evaluations.size());
     examen_.signature_sha256 = ines::interop::compute_sha256_hex(sig_payload);
     examen_.workflow_step = "TRACABILITE";
+    if (std::any_of(examen_.evaluations.begin(), examen_.evaluations.end(),
+                    [](const auto& ev) { return ev.regle_code == "R-DOS-02"; })) {
+        db_.append_audit(user_.id, user_.nom, "CONSEIL_BAS_KV_AFFICHE", "EXAMEN", examen_.id,
+                         "R-DOS-02 affiché (information) ; protocole non modifié");
+    }
 
     if (!db_.save_examen(examen_, user_.id, user_.nom)) {
         QMessageBox::critical(this, QStringLiteral("Erreur SQLite"),
@@ -639,6 +656,13 @@ void MainWindow::on_save_traceability_requested() {
 
     examen_.workflow_step = "TRACABILITE";
     examen_.injection = inj;
+    examen_.suivi = step5_->current_suivi();
+    examen_.conseil_bas_kv_accepte = step5_->low_kv_accepted();
+    if (ines::renal::plan_prevention(examen_).suivi_creatinine && !examen_.suivi.programme) {
+        examen_.suivi.programme = true;
+        examen_.suivi.echeance_iso =
+            QDateTime::currentDateTime().addSecs(48 * 3600).toString(Qt::ISODate).toStdString();
+    }
 
     const auto evals = rules_engine_.evaluate(examen_, today_iso_date());
     for (const auto& ev : evals) {
@@ -664,6 +688,7 @@ void MainWindow::on_save_traceability_requested() {
 
     step5_->load_examen(examen_);
     apply_rbac_and_status();
+    refresh_pending_followups();
 
     if (has_incident) {
         QMessageBox::warning(
@@ -674,6 +699,53 @@ void MainWindow::on_save_traceability_requested() {
             this, QStringLiteral("Traçabilité enregistrée"),
             QStringLiteral("Données d'injection et surveillance enregistrées. Statut : INJECTE."));
     }
+}
+
+void MainWindow::on_save_followup_requested() {
+    if (examen_.statut != ines::domain::StatutExamen::INJECTE) {
+        QMessageBox::warning(this, QStringLiteral("Suivi post-contraste"),
+                             QStringLiteral("La créatinine de contrôle s'enregistre après l'injection (statut INJECTE)."));
+        return;
+    }
+    examen_.suivi = step5_->current_suivi();
+    examen_.suivi.programme = true;
+    if (examen_.suivi.creatinine_controle_umol_l.has_value()) {
+        examen_.suivi.date_controle_iso = now_iso_utc();
+    }
+    // Only add the follow-up rule; earlier acknowledgements and overrides stay as signed.
+    for (const auto& ev : rules_engine_.evaluate(examen_, today_iso_date())) {
+        const bool already = std::any_of(examen_.evaluations.begin(), examen_.evaluations.end(),
+                                         [](const auto& e) { return e.regle_code == "R-REN-15"; });
+        if (ev.regle_code == "R-REN-15" && !already) examen_.evaluations.push_back(ev);
+    }
+    if (!db_.save_examen(examen_, user_.id, user_.nom)) {
+        QMessageBox::critical(this, QStringLiteral("Erreur SQLite"),
+                              QStringLiteral("Impossible d'enregistrer le suivi."));
+        return;
+    }
+    db_.append_audit(user_.id, user_.nom, "SUIVI_CREATININE", "EXAMEN", examen_.id,
+                     examen_.suivi.creatinine_controle_umol_l
+                         ? std::to_string(*examen_.suivi.creatinine_controle_umol_l) + " umol/L"
+                         : std::string("non renseignée"));
+    step5_->load_examen(examen_);
+    refresh_pending_followups();
+}
+
+void MainWindow::on_low_kv_acceptance_changed(bool accepted) {
+    if (syncing_ui_ || examen_.conseil_bas_kv_accepte == accepted) return;
+    examen_.conseil_bas_kv_accepte = accepted;
+    db_.append_audit(user_.id, user_.nom, accepted ? "CONSEIL_BAS_KV_ACCEPTE" : "CONSEIL_BAS_KV_RETIRE",
+                     "EXAMEN", examen_.id, "R-DOS-02 ; décision du clinicien, protocole inchangé par l'application");
+}
+
+void MainWindow::refresh_pending_followups() {
+    QStringList lines;
+    for (const auto& ex : db_.list_examens()) {
+        if (!ex.suivi.programme || ex.suivi.creatinine_controle_umol_l.has_value()) continue;
+        lines << QStringLiteral("%1 — %2 — échéance %3")
+                     .arg(qstr(ex.patient.nom_complet), qstr(ex.id), qstr(ex.suivi.echeance_iso.substr(0, 16)));
+    }
+    step5_->set_pending_followups(lines);
 }
 
 void MainWindow::reevaluate_rules() {

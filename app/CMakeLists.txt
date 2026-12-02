@@ -60,6 +60,7 @@ set(UI_SOURCES
     src/ui/step5_traceability_widget.cpp
     src/ui/admin_panel_widget.cpp
     src/ui/main_window.cpp
+    src/ui/provenance_dialog.cpp
 )
 set(UI_READY TRUE)
 foreach(source IN LISTS UI_SOURCES)

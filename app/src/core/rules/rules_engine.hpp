@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -8,6 +9,19 @@ class QByteArray;
 #include "../domain/types.hpp"
 
 namespace ines::rules {
+
+/// One entry of data/references.json (rule provenance, R8).
+struct Reference {
+    std::string key;
+    std::string citation; // Vancouver
+    std::string doi;
+    std::string pmid;
+    std::string note;
+    bool verified = false;
+};
+
+/// Loads data/references.json; returns an empty map on failure.
+std::map<std::string, Reference> load_references(const std::string& path);
 
 /**
  * @brief Externalised clinical decision support rules engine (canonical rules).

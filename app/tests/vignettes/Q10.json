@@ -15,9 +15,8 @@
     ],
     "contexte_aigu": true,
     "heures_depuis_derniere_injection": 24,
-    "creatinine_umol_l": 90,
-    "date_creatinine": "2026-11-26",
-    "dfg_saisi": 80
+    "creatinine_umol_l": 116.3,
+    "date_creatinine": "2026-11-26"
   },
   "examen": {
     "protocole": "BRAIN_CT",
@@ -29,6 +28,7 @@
     "ne_doit_pas_declencher": [
       "R-DEL-01",
       "R-REN-13"
-    ]
+    ],
+    "dfg": 80
   }
 }

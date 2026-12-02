@@ -10,9 +10,8 @@
     "sexe": "F",
     "poids_kg": 68,
     "taille_cm": 170,
-    "creatinine_umol_l": 190,
-    "date_creatinine": "2026-11-20",
-    "dfg_saisi": 25
+    "creatinine_umol_l": 194.7,
+    "date_creatinine": "2026-11-20"
   },
   "examen": {
     "protocole": "BRAIN_CT",
@@ -27,6 +26,7 @@
     ],
     "plan_contient": [
       "Hydratation IV 7–15 mL/kg"
-    ]
+    ],
+    "dfg": 25
   }
 }

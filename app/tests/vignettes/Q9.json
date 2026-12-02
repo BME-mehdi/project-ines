@@ -13,9 +13,8 @@
     "antecedents": [
       "grossesse"
     ],
-    "creatinine_umol_l": 85,
-    "date_creatinine": "2026-11-20",
-    "dfg_saisi": 70
+    "creatinine_umol_l": 99.0,
+    "date_creatinine": "2026-11-20"
   },
   "examen": {
     "protocole": "BRAIN_CT",
@@ -26,6 +25,7 @@
     "verdict": "POSSIBLE",
     "doit_declencher": [
       "R-PRG-01"
-    ]
+    ],
+    "dfg": 70
   }
 }

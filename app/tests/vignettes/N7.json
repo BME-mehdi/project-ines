@@ -19,9 +19,8 @@
         "mg_i_ml": 350
       }
     ],
-    "creatinine_umol_l": 180,
-    "date_creatinine": "2026-11-26",
-    "dfg_saisi": 25
+    "creatinine_umol_l": 181.1,
+    "date_creatinine": "2026-11-26"
   },
   "examen": {
     "protocole": "CTP",
@@ -37,6 +36,7 @@
     "doit_declencher": [
       "R-DEL-01",
       "R-DOS-01"
-    ]
+    ],
+    "dfg": 25
   }
 }

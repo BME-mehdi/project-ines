@@ -16,9 +16,8 @@
       "metformine"
     ],
     "contexte_aigu": true,
-    "creatinine_umol_l": 220,
-    "date_creatinine": "2026-11-26",
-    "dfg_saisi": 29
+    "creatinine_umol_l": 230.7,
+    "date_creatinine": "2026-11-26"
   },
   "examen": {
     "protocole": "BRAIN_CT",
@@ -34,6 +33,7 @@
     "plan_contient": [
       "Metformine : arrêt",
       "Hydratation IV 7–15 mL/kg"
-    ]
+    ],
+    "dfg": 29
   }
 }

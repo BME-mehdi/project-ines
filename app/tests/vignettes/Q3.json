@@ -14,9 +14,8 @@
       "myelome"
     ],
     "contexte_aigu": true,
-    "creatinine_umol_l": 110,
-    "date_creatinine": "2026-11-25",
-    "dfg_saisi": 54
+    "creatinine_umol_l": 128.5,
+    "date_creatinine": "2026-11-25"
   },
   "examen": {
     "protocole": "BRAIN_CT",
@@ -31,6 +30,7 @@
     "ne_doit_pas_declencher": [
       "R-REN-02",
       "R-REN-03"
-    ]
+    ],
+    "dfg": 54
   }
 }

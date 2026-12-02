@@ -14,9 +14,8 @@
       "hta",
       "diabete"
     ],
-    "creatinine_umol_l": 250,
-    "date_creatinine": "2026-11-20",
-    "dfg_saisi": 20
+    "creatinine_umol_l": 269.2,
+    "date_creatinine": "2026-11-20"
   },
   "examen": {
     "protocole": "BRAIN_CT",
@@ -31,6 +30,7 @@
     "ne_doit_pas_declencher": [
       "R-MED-01",
       "R-MED-02"
-    ]
+    ],
+    "dfg": 20
   }
 }

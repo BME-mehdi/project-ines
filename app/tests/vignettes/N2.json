@@ -23,9 +23,8 @@
         "meme_seance": true
       }
     ],
-    "creatinine_umol_l": 260,
-    "date_creatinine": "2026-10-28",
-    "dfg_saisi": 22
+    "creatinine_umol_l": 259.1,
+    "date_creatinine": "2026-10-28"
   },
   "examen": {
     "protocole": "CTP",
@@ -45,6 +44,7 @@
     "plan_contient": [
       "Hydratation IV 7–15 mL/kg",
       "Créatinine de contrôle à 48–72 h"
-    ]
+    ],
+    "dfg": 22
   }
 }

@@ -10,9 +10,8 @@
     "sexe": "M",
     "poids_kg": 75,
     "taille_cm": 170,
-    "creatinine_umol_l": 80,
-    "date_creatinine": "2026-11-20",
-    "dfg_saisi": 100
+    "creatinine_umol_l": 90.3,
+    "date_creatinine": "2026-11-20"
   },
   "examen": {
     "protocole": "BRAIN_CT",
@@ -24,6 +23,7 @@
     "ne_doit_pas_declencher": [
       "R-REN-03",
       "R-REN-14"
-    ]
+    ],
+    "dfg": 100
   }
 }

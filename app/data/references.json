@@ -222,5 +222,29 @@
     "pmid": null,
     "note": "Engineering choice, not a clinical source",
     "verified": true
+  },
+  {
+    "key": "VENDOR-GUERBET-CC",
+    "citation_vancouver": "Guerbet. Contrast&Care : solution de gestion des injections [brochure]. Disponible : https://www.guerbet.com/media/24xhpesw/brochure-a4-contrast-care-web.pdf",
+    "doi": "",
+    "pmid": "",
+    "note": "Manufacturer documentation (consulted 2026-12-02); features as claimed by the vendor",
+    "verified": true
+  },
+  {
+    "key": "VENDOR-BAYER-P3T",
+    "citation_vancouver": "Bayer. Certegra Workstation et logiciel P3T de dosage personnalisé (protocoles cardiaque, angiographie pulmonaire, abdomen). Disponible : https://hospimedica.com/expo/product/8402/ct-dosing-software-model-certegra-p3t",
+    "doi": "",
+    "pmid": "",
+    "note": "Manufacturer / trade-press documentation (consulted 2026-12-02)",
+    "verified": true
+  },
+  {
+    "key": "KDIGO-KHWAJA-2012",
+    "citation_vancouver": "Khwaja A. KDIGO clinical practice guidelines for acute kidney injury. Nephron Clin Pract. 2012;120(4):c179-84.",
+    "doi": "10.1159/000339789",
+    "pmid": "22890468",
+    "note": "Summary of the KDIGO 2012 AKI guideline (definition and staging); checked in PubMed",
+    "verified": true
   }
 ]

@@ -123,10 +123,6 @@ std::optional<Vignette> load_vignette(const std::string& path, const std::vector
         d.allergie.reaction_description = s(al, "description");
     }
     ines::math::update_patient_renal_calculations(pat);
-    if (const auto egfr = opt(p, "dfg_saisi")) {
-        // The source case gives an eGFR, not a creatinine: use it as entered.
-        b.edfg_relatif = egfr;
-    }
 
     // Exam
     const QJsonObject e = root.value("examen").toObject();

@@ -55,7 +55,7 @@ Correspondance exacte du verdict : 19/19 (100 %). Contre-indications manquées :
 | Q9 | Brief's wording "injection after 12 weeks" has no verified source; the rule only says "neonatal thyroid check in the 1st week" (ESUR-PREG-2005). | 12-week wording omitted [À VÉRIFIER] |
 | Q10 | ICU threshold 45 (ESUR, level C) does not apply: eGFR 80. R-REN-13 correctly silent. | As expected |
 | N8 | Schwartz eGFR 91.3 ✔. Volume 40 mL chosen for the case; Fiche 17 value not verified. | [À VÉRIFIER] |
-| Q1–Q10 | Cases give an eGFR, not a creatinine: entered as eGFR (`dfg_saisi`) with a synthetic creatinine for date checks. | Method note |
+| Q1–Q10, N2, N7 | Cases give an eGFR, not a creatinine. The vignette stores the creatinine that CKD-EPI 2021 maps to that eGFR (checked to ±0.1). A first version injected the eGFR directly; the UI recomputed it from a different creatinine, so the Q4 screenshot showed « metformine : poursuite » instead of « arrêt ». Fixed so tests and screenshots see the same data. | Fixed |
 
 ## Limits
 

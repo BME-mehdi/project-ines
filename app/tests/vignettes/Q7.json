@@ -13,9 +13,8 @@
     "antecedents": [
       "allergie_fruits_de_mer"
     ],
-    "creatinine_umol_l": 80,
-    "date_creatinine": "2026-11-20",
-    "dfg_saisi": 75
+    "creatinine_umol_l": 84.3,
+    "date_creatinine": "2026-11-20"
   },
   "examen": {
     "protocole": "BRAIN_CT",
@@ -30,6 +29,7 @@
     "ne_doit_pas_declencher": [
       "R-ALL-01",
       "R-ALL-02"
-    ]
+    ],
+    "dfg": 75
   }
 }

@@ -17,7 +17,9 @@
 #include <QLabel>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QHeaderView>
 #include <QStackedWidget>
+#include <QTableWidget>
 #include <QUuid>
 #include <QVBoxLayout>
 
@@ -27,6 +29,7 @@
 
 #include "core/interop/fhir_exporter.hpp"
 #include "core/math/clinical_math.hpp"
+#include "core/workflow/worklist.hpp"
 #include "ui/admin_panel_widget.hpp"
 #include "ui/step1_patient_widget.hpp"
 #include "ui/step2_product_widget.hpp"
@@ -138,12 +141,136 @@ MainWindow::MainWindow(ines::storage::Database& db,
     step2_->set_products(products_);
     step3_->set_available_protocols(protocols_);
 
-    reload_patient_combo();
-    if (!patients_.empty()) {
-        load_patient_or_new(patients_.front().id);
-    } else {
-        load_patient_or_new("__NEW__");
+    start_new_request();  // widgets need an exam loaded; the user starts on the role home screen
+    show_home();
+}
+
+void MainWindow::setup_home_page() {
+    using ines::domain::Role;
+    home_page_ = new QWidget(pages_);
+    auto* v = new QVBoxLayout(home_page_);
+    v->setContentsMargins(4, 8, 4, 4);
+    v->setSpacing(10);
+
+    auto* head = new QHBoxLayout();
+    home_title_ = new QLabel(home_page_);
+    home_title_->setStyleSheet(QStringLiteral("font-size: 20px; font-weight: 700; color: #0F2942;"));
+    head->addWidget(home_title_);
+    head->addStretch();
+    home_open_btn_ = new QPushButton(home_page_);
+    home_primary_btn_ = new QPushButton(home_page_);
+    home_primary_btn_->setStyleSheet(
+        QStringLiteral("background: #0284C7; color: white; font-weight: 600; padding: 7px 18px; border-radius: 5px;"));
+    head->addWidget(home_open_btn_);
+    head->addWidget(home_primary_btn_);
+    v->addLayout(head);
+
+    home_table_ = new QTableWidget(0, 5, home_page_);
+    home_table_->setHorizontalHeaderLabels({QStringLiteral("À faire"), QStringLiteral("Patient"),
+                                            QStringLiteral("Examen"), QStringLiteral("Date prévue"),
+                                            QStringLiteral("Statut")});
+    home_table_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    home_table_->setSelectionMode(QAbstractItemView::SingleSelection);
+    home_table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    home_table_->verticalHeader()->setVisible(false);
+    home_table_->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    v->addWidget(home_table_, 1);
+
+    home_empty_ = new QLabel(home_page_);
+    home_empty_->setAlignment(Qt::AlignCenter);
+    home_empty_->setStyleSheet(QStringLiteral("color: #64748B; font-size: 16px; padding: 40px;"));
+    v->addWidget(home_empty_, 1);
+
+    const Role r = user_.role;
+    home_title_->setText(r == Role::TECHNICIEN ? QStringLiteral("Injections à réaliser")
+                         : r == Role::ADMIN    ? QStringLiteral("Tous les examens (consultation)")
+                                               : QStringLiteral("Demandes du service"));
+    home_empty_->setText(r == Role::TECHNICIEN ? QStringLiteral("Aucune prescription signée en attente d'injection.")
+                                               : QStringLiteral("Aucun examen en cours."));
+    home_open_btn_->setText(r == Role::TECHNICIEN ? QStringLiteral("Ouvrir l'injection")
+                            : r == Role::ADMIN    ? QStringLiteral("Consulter")
+                                                  : QStringLiteral("Ouvrir"));
+    home_primary_btn_->setText(r == Role::ADMIN ? QStringLiteral("Administration et audit")
+                                                : QStringLiteral("Nouvelle demande"));
+    home_primary_btn_->setVisible(r != Role::TECHNICIEN);
+
+    auto open_row = [this](int row) {
+        if (row < 0) return;
+        open_examen(home_table_->item(row, 0)->data(Qt::UserRole).toString().toStdString());
+    };
+    connect(home_table_, &QTableWidget::cellDoubleClicked, this, [open_row](int row, int) { open_row(row); });
+    connect(home_open_btn_, &QPushButton::clicked, this, [this, open_row]() { open_row(home_table_->currentRow()); });
+    connect(home_primary_btn_, &QPushButton::clicked, this, [this]() {
+        if (user_.role == ines::domain::Role::ADMIN) on_open_admin_clicked();
+        else start_new_request();
+    });
+    pages_->addWidget(home_page_);
+}
+
+void MainWindow::show_home() {
+    const auto exams = db_.list_examens();
+    const auto items = ines::workflow::worklist_for(user_.role, exams);
+    home_table_->setRowCount(static_cast<int>(items.size()));
+    std::string last_group;
+    for (int r = 0; r < static_cast<int>(items.size()); ++r) {
+        const auto& it = items[static_cast<std::size_t>(r)];
+        const auto& ex = exams[it.index];
+        auto* group = new QTableWidgetItem(it.groupe == last_group ? QString() : qstr(it.groupe));
+        group->setData(Qt::UserRole, qstr(ex.id));
+        last_group = it.groupe;
+        home_table_->setItem(r, 0, group);
+        home_table_->setItem(r, 1, new QTableWidgetItem(qstr(ex.patient.nom_complet)));
+        home_table_->setItem(r, 2, new QTableWidgetItem(qstr(ines::domain::libelle(ex.type))));
+        home_table_->setItem(r, 3, new QTableWidgetItem(ex.date_prevue_iso.empty() ? QStringLiteral("—") : qstr(ex.date_prevue_iso)));
+        home_table_->setItem(r, 4, new QTableWidgetItem(qstr(ines::domain::libelle(ex.statut))));
     }
+    if (!items.empty()) home_table_->selectRow(0);
+    home_table_->setVisible(!items.empty());
+    home_empty_->setVisible(items.empty());
+    home_open_btn_->setEnabled(!items.empty());
+
+    for (QWidget* w : std::initializer_list<QWidget*>{home_btn_, patient_label_, patient_combo_, new_exam_btn_, status_badge_})
+        w->setVisible(false);
+    pages_->setCurrentWidget(home_page_);
+}
+
+void MainWindow::show_workflow() {
+    for (QWidget* w : std::initializer_list<QWidget*>{home_btn_, patient_label_, patient_combo_, status_badge_})
+        w->setVisible(true);
+    new_exam_btn_->setVisible(user_.role == ines::domain::Role::MEDECIN);
+    pages_->setCurrentWidget(workflow_page_);
+}
+
+void MainWindow::start_new_request() {
+    reload_patient_combo();
+    syncing_ui_ = true;
+    patient_combo_->setCurrentIndex(patient_combo_->count() - 1);  // "+ Nouveau patient"
+    syncing_ui_ = false;
+    load_patient_or_new("__NEW__");
+    show_workflow();
+}
+
+void MainWindow::open_examen(const std::string& examen_id) {
+    for (const auto& ex : db_.list_examens()) {
+        if (ex.id != examen_id) continue;
+        reload_patient_combo(ex.patient.id);
+        examen_ = ex;
+        if (examen_.protocole.id.empty()) {
+            examen_.protocole = ines::math::preset_for_type(examen_.type);
+        }
+        load_examen_into_ui();
+        show_workflow();
+        on_step_selected(natural_step());
+        return;
+    }
+}
+
+// Technician goes to the injection; a signed exam opens on its signature; anything else starts at step 1.
+int MainWindow::natural_step() const {
+    const bool signed_ = examen_.statut == ines::domain::StatutExamen::VALIDE ||
+                         examen_.statut == ines::domain::StatutExamen::INJECTE;
+    if (!signed_) return 0;
+    return user_.role == ines::domain::Role::TECHNICIEN ? 4 : 3;
 }
 
 void MainWindow::setup_ui() {
@@ -170,9 +297,13 @@ void MainWindow::setup_ui() {
                        "border-radius: 10px; font-weight: 600;"));
     top_layout->addWidget(user_badge_);
 
-    auto* pat_lbl = new QLabel(QStringLiteral("Patient :"), top_bar);
-    pat_lbl->setStyleSheet(QStringLiteral("color: #E2E8F0; font-weight: 600;"));
-    top_layout->addWidget(pat_lbl);
+    home_btn_ = new QPushButton(QStringLiteral("Accueil"), top_bar);
+    connect(home_btn_, &QPushButton::clicked, this, &MainWindow::show_home);
+    top_layout->addWidget(home_btn_);
+
+    patient_label_ = new QLabel(QStringLiteral("Patient :"), top_bar);
+    patient_label_->setStyleSheet(QStringLiteral("color: #E2E8F0; font-weight: 600;"));
+    top_layout->addWidget(patient_label_);
 
     patient_combo_ = new QComboBox(top_bar);
     patient_combo_->setMinimumWidth(250);
@@ -210,6 +341,16 @@ void MainWindow::setup_ui() {
 
     root->addWidget(top_bar);
 
+    // Two pages under the top bar: the role home screen and the 5-step workflow.
+    pages_ = new QStackedWidget(central);
+    root->addWidget(pages_, 1);
+    setup_home_page();
+    workflow_page_ = new QWidget(pages_);
+    auto* wf = new QVBoxLayout(workflow_page_);
+    wf->setContentsMargins(0, 0, 0, 0);
+    wf->setSpacing(10);
+    pages_->addWidget(workflow_page_);
+
     // 5-step stepper bar
     auto* stepper_bar = new QHBoxLayout();
     stepper_bar->setSpacing(6);
@@ -229,7 +370,7 @@ void MainWindow::setup_ui() {
         step_buttons_[static_cast<std::size_t>(i)] = btn;
         stepper_bar->addWidget(btn, 1);
     }
-    root->addLayout(stepper_bar);
+    wf->addLayout(stepper_bar);
 
     // Stacked workflow pages
     stack_ = new QStackedWidget(central);
@@ -244,7 +385,7 @@ void MainWindow::setup_ui() {
     stack_->addWidget(step3_);
     stack_->addWidget(step4_);
     stack_->addWidget(step5_);
-    root->addWidget(stack_, 1);
+    wf->addWidget(stack_, 1);
 
     // Bottom navigation bar
     auto* nav_bar = new QHBoxLayout();
@@ -258,7 +399,7 @@ void MainWindow::setup_ui() {
     nav_bar->addWidget(prev_btn_);
     nav_bar->addStretch();
     nav_bar->addWidget(next_btn_);
-    root->addLayout(nav_bar);
+    wf->addLayout(nav_bar);
 
     setCentralWidget(central);
 
@@ -353,16 +494,7 @@ void MainWindow::load_patient_or_new(const std::string& patient_id) {
             examen_.protocole = ines::math::preset_for_type(examen_.type);
         }
         load_examen_into_ui();
-        if (user_.role == ines::domain::Role::TECHNICIEN &&
-            (examen_.statut == ines::domain::StatutExamen::VALIDE ||
-             examen_.statut == ines::domain::StatutExamen::INJECTE)) {
-            on_step_selected(4);
-        } else if (examen_.statut == ines::domain::StatutExamen::VALIDE ||
-                   examen_.statut == ines::domain::StatutExamen::INJECTE) {
-            on_step_selected(3);
-        } else {
-            on_step_selected(0);
-        }
+        on_step_selected(natural_step());
     } else {
         start_fresh_exam_for_patient(*it);
         on_step_selected(0);
@@ -797,7 +929,9 @@ void MainWindow::apply_rbac_and_status() {
     step5_->setEnabled(step5_unlocked && (is_medecin || is_technician));
 
     new_exam_btn_->setEnabled(is_medecin);
-    admin_btn_->setEnabled(is_admin);
+    export_cds_btn_->setVisible(is_admin);  // clinicians export from step 5
+    export_fhir_btn_->setVisible(is_admin);
+    admin_btn_->setVisible(is_admin);
     admin_btn_->setToolTip(is_admin
                                ? QStringLiteral("Ouvrir la console d'administration et l'audit SHA-256")
                                : QStringLiteral("Accès réservé au rôle ADMIN"));
@@ -931,6 +1065,7 @@ void scroll_to(QWidget* step, const char* object_name) {
 bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QString& outdir, const QString& prefix) {
     QDir().mkpath(outdir);
     bool ok = true;
+    show_workflow();
     auto shoot = [&](QWidget* w, const QString& name) {
         QCoreApplication::processEvents();
         ok = w->grab().save(QDir(outdir).filePath(prefix + QStringLiteral("_") + name + QStringLiteral(".png"))) && ok;
@@ -992,6 +1127,11 @@ bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QStri
         scroll_to(step5_, "renalPlanGroup");
         shoot(this, QStringLiteral("5_tracabilite"));
     }
+
+    // Home screen with this exam saved (physician worklist).
+    db_.save_examen(examen_, user_.id, user_.nom);
+    show_home();
+    shoot(this, QStringLiteral("0_accueil"));
 
     // "Pourquoi ?" for the most severe fired rule.
     std::string code = evals.empty() ? std::string("R-REN-03") : evals.front().regle_code;

@@ -18,6 +18,7 @@
 #include "core/math/clinical_math.hpp"
 #include "core/rules/rules_engine.hpp"
 #include "core/storage/database.hpp"
+#include "core/workflow/worklist.hpp"
 #include "patient_digital_twin.hpp"
 
 namespace {
@@ -861,4 +862,42 @@ TEST(DomainLabelTests, StatutLibelleIsFrenchAndKeepsStorageCode) {
                    StatutExamen::VALIDE, StatutExamen::INJECTE, StatutExamen::ARCHIVE, StatutExamen::ANNULE}) {
         EXPECT_NE(ines::domain::libelle(s), ines::domain::to_string(s));
     }
+}
+
+// GUI step 2: role home screens.
+namespace {
+ines::domain::Examen exam_with(const char* id, ines::domain::StatutExamen s, const char* date, bool followup = false) {
+    ines::domain::Examen ex;
+    ex.id = id;
+    ex.statut = s;
+    ex.date_prevue_iso = date;
+    ex.suivi.programme = followup;
+    return ex;
+}
+std::vector<std::string> ids(const std::vector<ines::workflow::WorklistItem>& items,
+                             const std::vector<ines::domain::Examen>& exams) {
+    std::vector<std::string> out;
+    for (const auto& it : items) out.push_back(exams[it.index].id);
+    return out;
+}
+} // namespace
+
+TEST(WorklistTests, EachRoleSeesItsNextActionFirst) {
+    using ines::domain::Role;
+    using S = ines::domain::StatutExamen;
+    const std::vector<ines::domain::Examen> exams = {
+        exam_with("inj_done", S::INJECTE, "2026-12-01"),
+        exam_with("signed", S::VALIDE, "2026-12-02"),
+        exam_with("draft_old", S::BROUILLON, "2026-11-30"),
+        exam_with("to_sign", S::A_VALIDER, "2026-12-02"),
+        exam_with("inj_followup", S::INJECTE, "2026-11-29", true),
+        exam_with("archived", S::ARCHIVE, "2026-11-01"),
+    };
+    // Physician: open drafts (newest first), then signed, then follow-up to enter, then done; archive hidden.
+    EXPECT_EQ(ids(ines::workflow::worklist_for(Role::MEDECIN, exams), exams),
+              (std::vector<std::string>{"to_sign", "draft_old", "signed", "inj_followup", "inj_done"}));
+    // Technician: only signed prescriptions waiting for injection.
+    EXPECT_EQ(ids(ines::workflow::worklist_for(Role::TECHNICIEN, exams), exams), (std::vector<std::string>{"signed"}));
+    // Admin: everything, archive included.
+    EXPECT_EQ(ines::workflow::worklist_for(Role::ADMIN, exams).size(), exams.size());
 }

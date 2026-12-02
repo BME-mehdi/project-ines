@@ -40,16 +40,7 @@ ines::ai::ExamType map_exam_type(ines::domain::TypeExamen type) {
 }
 
 QString exam_label_fr(ines::domain::TypeExamen type) {
-    switch (type) {
-        case ines::domain::TypeExamen::CTP: return QStringLiteral("Scanner perfusion (CTP)");
-        case ines::domain::TypeExamen::TSA_CTA: return QStringLiteral("Angioscanner TSA");
-        case ines::domain::TypeExamen::CTA_ART: return QStringLiteral("Angio-TDM artériel");
-        case ines::domain::TypeExamen::CTA_VEN: return QStringLiteral("Angio-TDM veineux");
-        case ines::domain::TypeExamen::BRAIN_CT: return QStringLiteral("TDM cérébrale injectée");
-        case ines::domain::TypeExamen::BRAIN_DEATH: return QStringLiteral("Mort encéphalique");
-        case ines::domain::TypeExamen::AUTRE_CT: return QStringLiteral("Autre TDM");
-    }
-    return QStringLiteral("TDM");
+    return QString::fromStdString(ines::domain::libelle(type));
 }
 
 QString reaction_label_fr(ines::ai::ReactionType rt) {

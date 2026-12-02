@@ -281,8 +281,8 @@ async function build() {
       section: S.cas, title: "1 · Patient : DFGe 29, un seul vrai facteur", keys: ["CKD-EPI-2021", "CIRTACI-REIN-2.4"], extra: "Capture, cas synthétique Q4",
       notes: "Première étape : le patient. Le médecin saisit l'âge, le sexe, le poids et la créatinine avec sa date. L'application calcule le débit de filtration par CKD-EPI 2021 : 29 millilitres par minute pour 1,73 mètre carré. Elle vérifie aussi que le dosage est encore valide : il date de six jours, chez un patient en contexte aigu, la limite étant de sept jours. En dessous, le profil de risque coche le seul facteur reconnu par le CIRTACI : l'insuffisance rénale chronique, avec un débit sous 30 en voie veineuse. Le diabète, l'hypertension et la metformine apparaissent en grisé : ce sont des motifs de dépistage, pas des facteurs de risque retenus.",
     });
-    await shot(s, "Q4_1_patient_dfg.png", [68, 170, 1640, 272], { x: M, y: 1.5, w: CW, h: 0.9, alt: "Mongi : CKD-EPI 2021, DFGe 29 mL/min/1,73 m², bande DFGe < 30" });
-    await shot(s, "Q4_1_patient_profil_renal.png", [51, 237, 791, 712], { x: M, y: 2.6, w: 5.2, h: 3.3, alt: "Mongi : profil de risque rénal" });
+    await shot(s, "Q4_1_patient_dfg.png", [66, 176, 1835, 272], { x: M, y: 1.5, w: CW, h: 0.9, alt: "Mongi : CKD-EPI 2021, DFGe 29 mL/min/1,73 m², bande DFGe < 30" });
+    await shot(s, "Q4_1_patient_profil_renal.png", [52, 240, 760, 712], { x: M, y: 2.6, w: 5.2, h: 3.3, alt: "Mongi : profil de risque rénal" });
     [["DFGe calculé : 29", C.accent3], ["Dosage valide : 6 j ≤ 7 j", C.accent5], ["Diabète, HTA, metformine : grisés", C.accent6]].forEach(([t, col], i) => {
       card(s, { x: 6.2, y: 2.6 + i * 1.12, w: 6.53, h: 0.95, fill: col, transparency: 88, name: `constat-${i}` });
       txt(s, t, { x: 6.45, y: 2.6 + i * 1.12, w: 6.1, h: 0.95, valign: "middle", bold: true, color: col, fontSize: 22 });
@@ -296,7 +296,7 @@ async function build() {
       section: S.cas, title: "2 · Produit : basse osmolalité, 350 mg I/mL", keys: ["CIRTACI-REIN-2.4", "DKHIL-2026", "PCT-ANMPS"], extra: "Capture, cas synthétique Q4",
       notes: "Deuxième étape : le produit. L'application présente le catalogue des produits enregistrés en Tunisie, avec la molécule, la concentration, l'osmolalité, le lot et la date de péremption. Pour Monsieur Mongi, l'Omnipaque 350 est retenu : de l'iohexol, de basse osmolalité, à 350 milligrammes d'iode par millilitre, ce qu'exigent les protocoles cérébraux. Le produit de haute osmolalité de la liste, surligné en rouge, serait bloqué : le CIRTACI rappelle qu'on ne les utilise plus. Le groupe de molécules est affiché, car il sert pour les allergies croisées. Le lot choisi est repris automatiquement dans la traçabilité, ce qui évite une ressaisie à la fin.",
     });
-    await shot(s, "Q4_2_produit.png", [34, 271, 1700, 768], { x: M, y: 1.5, w: CW, h: 4.3, alt: "Mongi : catalogue produits, Omnipaque 350 sélectionné" });
+    await shot(s, "Q4_2_produit.png", [36, 265, 1885, 765], { x: M, y: 1.5, w: CW, h: 4.3, alt: "Mongi : catalogue produits, Omnipaque 350 sélectionné" });
     bar(s, "Omnipaque 350 choisi · haute osmolalité bloquée");
   }
 
@@ -312,7 +312,7 @@ async function build() {
       s.addText(v, { x, y: 1.55, w: 3.8, h: 0.8, fontSize: 32, bold: true, color: C.accent1, align: "center", valign: "middle", margin: 0, isTextBox: true });
       txt(s, l, { x, y: 2.3, w: 3.8, h: 0.5, align: "center", fontSize: 18 });
     });
-    await shot(s, "Q4_3_protocole.png", [40, 858, 1130, 1085], { x: M, y: 3.1, w: CW, h: 2.7, alt: "Mongi : résumé calculé — 21 g d'iode, 24 s, hydratation 574–1230 mL" });
+    await shot(s, "Q4_3_protocole.png", [38, 840, 1060, 1105], { x: M, y: 3.1, w: CW, h: 2.7, alt: "Mongi : résumé calculé — 21 g d'iode, 24 s, hydratation 574–1230 mL" });
     bar(s, "Hydratation IV : 574–1 230 mL pour 82 kg");
   }
 
@@ -322,7 +322,7 @@ async function build() {
       section: S.cas, title: "4 · Vérification : deux avertissements motivés", keys: ["CIRTACI-REIN-2.4", "DECRET-93-1155"], extra: "Capture, cas synthétique Q4",
       notes: "Quatrième étape : la vérification. Le moteur croise le patient, le produit et le protocole, et classe chaque alerte en trois niveaux. Ici, aucune alerte bloquante : l'insuffisance rénale n'est pas une contre-indication formelle. Deux avertissements : le risque d'IRA post-contraste, qui demande de valider le bénéfice et le risque et de prescrire l'hydratation, et l'arrêt de la metformine pendant 48 heures. Le médecin ne peut signer qu'après avoir motivé chaque avertissement par écrit : son nom et son motif sont enregistrés, comme l'exige le code de déontologie. Deux informations complètent : programmer une créatinine de contrôle, et discuter d'une acquisition à basse tension.",
     });
-    await shot(s, "Q4_4_verification_derogation.png", [40, 270, 1640, 735], { x: M, y: 1.5, w: CW, h: 4.35, alt: "Mongi : 0 bloquante, 2 avertissements acquittés avec motif, 2 informations" });
+    await shot(s, "Q4_4_verification_derogation.png", [38, 248, 1880, 740], { x: M, y: 1.5, w: CW, h: 4.35, alt: "Mongi : 0 bloquante, 2 avertissements acquittés avec motif, 2 informations" });
     bar(s, "Aucun blocage : le médecin motive, puis signe");
   }
 
@@ -332,7 +332,7 @@ async function build() {
       section: S.cas, title: "5 · Traçabilité : plan de prévention et suivi", keys: ["CIRTACI-REIN-2.4", "ACR-NKF-2020"], extra: "Capture, cas synthétique Q4",
       notes: "Cinquième étape : la traçabilité. Une fois la prescription signée, l'application affiche le plan de prévention, chaque ligne avec sa source : hydratation, pas de prémédication, arrêt de la metformine 48 heures, délai de 48 heures avant une nouvelle injection, et créatinine de contrôle à 48 ou 72 heures. Le technicien enregistre le lot et le volume réellement injecté ; sans eux, le dossier ne peut pas être clos. Quand la créatinine de contrôle arrive, elle est saisie ici. Si elle a monté selon KDIGO, l'application parle d'IRA associée au contraste, causalité non établie, et prépare la déclaration de pharmacovigilance. Le suivi n'est plus oublié.",
     });
-    await shot(s, "Q4_5_tracabilite.png", [40, 288, 1740, 678], { x: M, y: 1.5, w: CW, h: 4.35, alt: "Mongi : plan de prévention sourcé et créatinine de contrôle à programmer" });
+    await shot(s, "Q4_5_tracabilite.png", [44, 290, 1745, 640], { x: M, y: 1.5, w: CW, h: 4.35, alt: "Mongi : plan de prévention sourcé et créatinine de contrôle à programmer" });
     bar(s, "Lot, volume et contrôle à 48–72 h : tracés");
   }
 
@@ -699,8 +699,8 @@ async function build() {
       title: "Annexe E — Cas N3 : IRA en cours détectée", keys: ["KDIGO-KHWAJA-2012", "CHEN-KGFR-2013", "CIRTACI-REIN-2.4"], extra: "Capture, cas synthétique N3",
       notes: "Voici l'étape Patient sur le cas N3, un patient hospitalisé dont la créatinine passe de 80 à 140 micromoles par litre en 36 heures. L'application lit l'historique, reconnaît une insuffisance rénale aiguë de stade 1 selon KDIGO, et l'écrit en rouge : le débit de filtration estimé n'est pas fiable, car la créatinine n'est pas stable. Elle affiche à titre d'information un débit cinétique selon Chen, avec son hypothèse de calcul. En dessous, le profil de risque coche l'IRA connue ou suspectée, et la fenêtre Pourquoi de la règle R-REN-12 donne sa source, la synthèse KDIGO publiée par Khwaja en 2012.",
     });
-    await shot(s, "N3_1_patient_dfg.png", [62, 262, 1441, 350], { x: M, y: 1.5, w: CW, h: 0.85, alt: "Bandeau DFGe du cas N3 : IRA en cours, DFGe non fiable, DFG cinétique" });
-    await shot(s, "N3_1_patient_profil_renal.png", [51, 237, 791, 712], { x: M, y: 2.6, w: 5.4, h: 4.1, alt: "Profil de risque rénal du cas N3" });
+    await shot(s, "N3_1_patient_dfg.png", [62, 180, 1835, 345], { x: M, y: 1.5, w: CW, h: 0.85, alt: "Bandeau DFGe du cas N3 : IRA en cours, DFGe non fiable, DFG cinétique" });
+    await shot(s, "N3_1_patient_profil_renal.png", [52, 240, 760, 712], { x: M, y: 2.6, w: 5.4, h: 4.1, alt: "Profil de risque rénal du cas N3" });
     await shot(s, "N3_pourquoi_R-REN-12.png", [0, 70, 960, 480], { x: 6.3, y: 2.6, w: 6.43, h: 4.1, alt: "Fenêtre de provenance de la règle R-REN-12" });
   }
 
@@ -711,9 +711,9 @@ async function build() {
       notes: "En haut, le cas Q8 : un patient allergique à l'Omnipaque, à qui l'on propose du Mediscan. Les deux sont de l'iohexol, la même molécule : l'application bloque, et une prémédication ne lève pas ce blocage. En bas, le cas N2 : une alerte AVC chez un patient insuffisant rénal chronique, avec un dosage de créatinine trop ancien. Les deux avertissements sont maintenus, chacun avec l'identité du médecin et un motif écrit, ce qu'exige le code de déontologie. L'examen peut alors être signé sans retard. L'application n'empêche pas de soigner : elle oblige seulement à tracer la décision, ce qui protège aussi le médecin.",
     });
     s.addText("Bloquante : même molécule (Q8)", { x: M, y: 1.4, w: CW, h: 0.45, fontSize: 18, bold: true, color: C.accent2, margin: 0, isTextBox: true });
-    await shot(s, "Q8_4_verification.png", [34, 260, 2196, 590], { x: M, y: 1.87, w: CW, h: 1.85, alt: "Alerte bloquante R-ALL-01, cas Q8" });
+    await shot(s, "Q8_4_verification.png", [36, 248, 1880, 580], { x: M, y: 1.87, w: CW, h: 1.85, alt: "Alerte bloquante R-ALL-01, cas Q8" });
     s.addText("Avertissements maintenus avec motif (N2)", { x: M, y: 3.9, w: CW, h: 0.45, fontSize: 18, bold: true, color: C.accent3, margin: 0, isTextBox: true });
-    await shot(s, "N2_4_verification_derogation.png", [34, 410, 2196, 745], { x: M, y: 4.35, w: CW, h: 2.45, alt: "Avertissements R-REN-02 et R-REN-03 maintenus avec motif, cas N2" });
+    await shot(s, "N2_4_verification_derogation.png", [36, 415, 1860, 770], { x: M, y: 4.35, w: CW, h: 2.45, alt: "Avertissements R-REN-02 et R-REN-03 maintenus avec motif, cas N2" });
   }
 
   // G — Glossaire

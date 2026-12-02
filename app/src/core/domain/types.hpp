@@ -310,6 +310,19 @@ inline std::string to_string(StatutExamen s) {
     return "BROUILLON";
 }
 
+inline std::string libelle(TypeExamen t) {
+    switch (t) {
+        case TypeExamen::CTP: return "Scanner perfusion (CTP)";
+        case TypeExamen::TSA_CTA: return "Angioscanner TSA";
+        case TypeExamen::CTA_ART: return "Angio-TDM artériel";
+        case TypeExamen::CTA_VEN: return "Angio-TDM veineux";
+        case TypeExamen::BRAIN_CT: return "TDM cérébrale injectée";
+        case TypeExamen::BRAIN_DEATH: return "Mort encéphalique";
+        case TypeExamen::AUTRE_CT: return "Autre TDM";
+    }
+    return "TDM";
+}
+
 // User-facing French label (badges, PDF). to_string() stays the storage/FHIR code.
 inline std::string libelle(StatutExamen s) {
     switch (s) {

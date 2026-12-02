@@ -14,6 +14,7 @@ class QComboBox;
 class QLabel;
 class QPushButton;
 class QStackedWidget;
+class QTableWidget;
 
 namespace ines::ui {
 
@@ -78,6 +79,12 @@ private slots:
 
 private:
     void setup_ui();
+    void setup_home_page();
+    void show_home();
+    void show_workflow();
+    void open_examen(const std::string& examen_id);
+    void start_new_request();
+    int natural_step() const;
     void reload_patient_combo(const std::string& select_patient_id = "");
     void load_patient_or_new(const std::string& patient_id);
     void start_fresh_exam_for_patient(const ines::domain::Patient& patient);
@@ -107,6 +114,16 @@ private:
 
     // Top bar
     QLabel* user_badge_ = nullptr;
+    QPushButton* home_btn_ = nullptr;
+    QLabel* patient_label_ = nullptr;
+    QStackedWidget* pages_ = nullptr;
+    QWidget* home_page_ = nullptr;
+    QWidget* workflow_page_ = nullptr;
+    QLabel* home_title_ = nullptr;
+    QLabel* home_empty_ = nullptr;
+    QTableWidget* home_table_ = nullptr;
+    QPushButton* home_open_btn_ = nullptr;
+    QPushButton* home_primary_btn_ = nullptr;
     QComboBox* patient_combo_ = nullptr;
     QPushButton* new_exam_btn_ = nullptr;
     QLabel* status_badge_ = nullptr;

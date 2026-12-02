@@ -6,7 +6,7 @@ This repository currently contains the project context and source materials for 
 
 ## Build, Test, and Development Commands
 
-Prerequisites: CMake ≥ 3.21, Ninja, a C++20 compiler, Qt 6 (Widgets, Sql, PrintSupport), GoogleTest; Node.js for the deck; LibreOffice + `pdftoppm` for deck QA.
+Prerequisites: CMake ≥ 3.22, Ninja, a C++20 compiler, Qt 6 (Core, Widgets, PrintSupport), SQLite3, GoogleTest; Node.js for the deck; LibreOffice + `pdftoppm` for deck QA.
 
 ```bash
 cmake -S app -B app/build -G Ninja && cmake --build app/build   # build the Qt app and tests

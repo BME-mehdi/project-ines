@@ -169,7 +169,7 @@ int run_capture(const std::string& vignette_path, const QString& outdir) {
     user.login = "demo";
     user.role = ines::domain::Role::MEDECIN;
     ines::ui::MainWindow win(db, user, data_dir);
-    win.resize(1920, 1080);
+    win.resize(1280, 720);
     win.show();
     return win.capture_screens(v->examen, outdir, QString::fromStdString(v->id)) ? 0 : 1;
 }
@@ -178,7 +178,10 @@ int run_capture(const std::string& vignette_path, const QString& outdir) {
 
 int main(int argc, char* argv[]) {
     const bool capture = argc == 4 && std::strcmp(argv[1], "--capture") == 0;
-    if (capture) qputenv("QT_QPA_PLATFORM", "offscreen");
+    if (capture) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+        qputenv("QT_SCALE_FACTOR", "1.5"); // 1280x720 layout rendered at 1920x1080: legible on slides
+    }
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("INES-Tunisia"));
     QCoreApplication::setApplicationName(QStringLiteral("InesContrastCDSS"));

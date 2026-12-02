@@ -942,6 +942,8 @@ bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QStri
 
     show_step(0);
     shoot(this, QStringLiteral("1_patient"));
+    scroll_to(step1_, "egfrBandLabel");
+    shoot(this, QStringLiteral("1_patient_dfg"));
     scroll_to(step1_, "riskProfileBox");
     shoot(this, QStringLiteral("1_patient_profil_renal"));
     show_step(1);
@@ -987,7 +989,7 @@ bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QStri
         if (ev.niveau == ines::domain::NiveauAlerte::AVERTISSEMENT) code = ev.regle_code;
     }
     QDialog* dlg = make_rule_provenance_dialog(this, code);
-    dlg->resize(900, 520);
+    dlg->resize(640, 400);
     dlg->show();
     shoot(dlg, QStringLiteral("pourquoi_") + QString::fromStdString(code));
     dlg->close();

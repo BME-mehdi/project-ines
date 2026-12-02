@@ -317,6 +317,7 @@ void Step1PatientWidget::setup_ui() {
     renal_vbox->addWidget(egfr_bar);
 
     egfr_band_label_ = new QLabel(renal_group);
+    egfr_band_label_->setObjectName(QStringLiteral("egfrBandLabel"));
     egfr_band_label_->setWordWrap(true);
     egfr_band_label_->setTextFormat(Qt::RichText);
     renal_vbox->addWidget(egfr_band_label_);
@@ -947,7 +948,7 @@ void Step1PatientWidget::update_renal_display() {
         ex.protocole.voie = route_;
         const auto band = ines::renal::bande_dfg(ines::renal::dfg_relatif(ex), p.dossier.dialyse);
         const auto kdigo = ines::renal::evaluer_kdigo_historique(p.dossier.historique_creatinine);
-        QString html = QStringLiteral("<b>Bande :</b> %1").arg(QString::fromStdString(ines::renal::libelle_bande(band)));
+        QString html = QStringLiteral("<b>Bande :</b> %1").arg(QString::fromStdString(ines::renal::libelle_bande(band)).toHtmlEscaped());
         if (band == ines::renal::BandeDFG::DE_30_A_44) {
             html += QStringLiteral(" — aucune action en IV, sauf réanimation (ESUR, information)");
         }
@@ -956,7 +957,7 @@ void Step1PatientWidget::update_renal_display() {
                 "<br><span style='color:#b42318;font-weight:700'>IRA en cours (KDIGO stade %1 : %2 ; ×%3, +%4 µmol/L) — "
                 "DFGe NON FIABLE, créatinine non stable.</span>")
                         .arg(kdigo.stade)
-                        .arg(QString::fromStdString(kdigo.critere))
+                        .arg(QString::fromStdString(kdigo.critere).toHtmlEscaped())
                         .arg(kdigo.ratio, 0, 'f', 2)
                         .arg(kdigo.delta_umol_l, 0, 'f', 0);
             if (const auto k = ines::renal::dfg_cinetique_historique(ex)) {

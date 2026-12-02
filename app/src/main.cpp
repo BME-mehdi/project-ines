@@ -15,6 +15,11 @@
 #include "core/storage/database.hpp"
 #include "ui/login_dialog.hpp"
 #include "ui/main_window.hpp"
+#include "core/math/clinical_math.hpp"
+#include "core/vignette/vignette.hpp"
+
+#include <cstdio>
+#include <cstring>
 
 namespace {
 
@@ -145,9 +150,35 @@ QString clinical_light_stylesheet() {
     )");
 }
 
+// --capture <vignette.json> <outdir>: headless screenshots for the deck (synthetic data, in-memory DB).
+int run_capture(const std::string& vignette_path, const QString& outdir) {
+    const std::string data_dir = resolve_runtime_data_dir();
+    ines::storage::Database db(":memory:");
+    db.seed_defaults(data_dir + "/products_tunisia.json");
+    std::string err;
+    const auto v = ines::vignette::load_vignette(vignette_path,
+                                                 ines::storage::load_products_from_json(data_dir + "/products_tunisia.json"),
+                                                 ines::math::load_protocols_from_json(data_dir + "/protocols.json"), &err);
+    if (!v) {
+        std::fprintf(stderr, "capture: %s\n", err.c_str());
+        return 2;
+    }
+    ines::domain::Utilisateur user;
+    user.id = "USR_DEMO";
+    user.nom = "Démo (synthétique)";
+    user.login = "demo";
+    user.role = ines::domain::Role::MEDECIN;
+    ines::ui::MainWindow win(db, user, data_dir);
+    win.resize(1920, 1080);
+    win.show();
+    return win.capture_screens(v->examen, outdir, QString::fromStdString(v->id)) ? 0 : 1;
+}
+
 } // namespace
 
 int main(int argc, char* argv[]) {
+    const bool capture = argc == 4 && std::strcmp(argv[1], "--capture") == 0;
+    if (capture) qputenv("QT_QPA_PLATFORM", "offscreen");
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("INES-Tunisia"));
     QCoreApplication::setApplicationName(QStringLiteral("InesContrastCDSS"));
@@ -155,6 +186,10 @@ int main(int argc, char* argv[]) {
 
     app.setStyle(QStringLiteral("Fusion"));
     app.setStyleSheet(clinical_light_stylesheet());
+
+    if (capture) {
+        return run_capture(argv[2], QString::fromLocal8Bit(argv[3]));
+    }
 
     const std::string data_dir = resolve_runtime_data_dir();
 

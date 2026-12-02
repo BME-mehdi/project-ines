@@ -127,7 +127,7 @@ void Step2ProductWidget::setup_ui() {
     top_bar->setSpacing(12);
 
     filter_chk_ = new QCheckBox(
-        QStringLiteral("Filtrer : ≥ 350 mg I/mL & basse/iso-osmolalité"),
+        QStringLiteral("Filtrer : ≥ 350 mg I/mL && basse/iso-osmolalité"),
         this);
     filter_chk_->setStyleSheet(QStringLiteral("font-weight: 600; color: #1e3a56;"));
 

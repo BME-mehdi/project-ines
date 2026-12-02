@@ -1,6 +1,11 @@
 #include "ui/main_window.hpp"
 #include "ui/provenance_dialog.hpp"
 #include "core/renal/renal_assessment.hpp"
+#include <QDialog>
+#include <QCoreApplication>
+#include <QDir>
+#include <QScrollBar>
+#include <QScrollArea>
 
 #include <QComboBox>
 #include <QDate>
@@ -193,7 +198,7 @@ void MainWindow::setup_ui() {
     connect(export_fhir_btn_, &QPushButton::clicked, this, &MainWindow::on_export_fhir_r4_clicked);
     top_layout->addWidget(export_fhir_btn_);
 
-    admin_btn_ = new QPushButton(QStringLiteral("Administration & Audit"), top_bar);
+    admin_btn_ = new QPushButton(QStringLiteral("Administration && Audit"), top_bar);
     connect(admin_btn_, &QPushButton::clicked, this, &MainWindow::on_open_admin_clicked);
     top_layout->addWidget(admin_btn_);
 
@@ -209,11 +214,11 @@ void MainWindow::setup_ui() {
     auto* stepper_bar = new QHBoxLayout();
     stepper_bar->setSpacing(6);
     const std::array<QString, 5> step_titles = {
-        QStringLiteral("1. Patient & Clinique"),
+        QStringLiteral("1. Patient && Clinique"),
         QStringLiteral("2. Produit de contraste"),
         QStringLiteral("3. Protocole d'injection"),
-        QStringLiteral("4. Vérification CDSS & Signature"),
-        QStringLiteral("5. Traçabilité & Surveillance")
+        QStringLiteral("4. Vérification CDSS && Signature"),
+        QStringLiteral("5. Traçabilité && Surveillance")
     };
 
     for (int i = 0; i < 5; ++i) {
@@ -892,6 +897,101 @@ std::string MainWindow::today_iso_date() const {
 
 std::string MainWindow::now_iso_utc() const {
     return QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString();
+}
+
+} // namespace ines::ui
+
+namespace ines::ui {
+
+namespace {
+
+void scroll_to(QWidget* step, const char* object_name) {
+    auto* target = step->findChild<QWidget*>(QString::fromLatin1(object_name));
+    auto* scroll = step->findChild<QScrollArea*>();
+    if (target != nullptr && scroll != nullptr) {
+        scroll->ensureWidgetVisible(target, 0, 0);
+        if (auto* bar = scroll->verticalScrollBar()) {
+            bar->setValue(target->mapTo(scroll->widget(), QPoint(0, 0)).y() - 8);
+        }
+    }
+}
+
+} // namespace
+
+bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QString& outdir, const QString& prefix) {
+    QDir().mkpath(outdir);
+    bool ok = true;
+    auto shoot = [&](QWidget* w, const QString& name) {
+        QCoreApplication::processEvents();
+        ok = w->grab().save(QDir(outdir).filePath(prefix + QStringLiteral("_") + name + QStringLiteral(".png"))) && ok;
+    };
+    auto show_step = [&](int i) {
+        stack_->setCurrentIndex(i);
+        current_step_ = i;
+        update_stepper_styles(i);
+        QCoreApplication::processEvents();
+    };
+
+    db_.save_patient(examen.patient, user_.id, user_.nom);
+    patients_ = db_.list_patients();
+    reload_patient_combo(examen.patient.id);
+    examen_ = examen;
+    load_examen_into_ui();
+    sync_from_inputs();
+    reevaluate_rules();
+
+    show_step(0);
+    shoot(this, QStringLiteral("1_patient"));
+    scroll_to(step1_, "riskProfileBox");
+    shoot(this, QStringLiteral("1_patient_profil_renal"));
+    show_step(1);
+    shoot(this, QStringLiteral("2_produit"));
+    show_step(2);
+    shoot(this, QStringLiteral("3_protocole"));
+    show_step(3);
+    shoot(this, QStringLiteral("4_verification"));
+
+    // Override view: every Avertissement acknowledged with identity + rationale (synthetic).
+    auto evals = examen_.evaluations;
+    for (auto& ev : evals) {
+        if (ev.niveau == ines::domain::NiveauAlerte::AVERTISSEMENT) {
+            ev.acquittee = true;
+            ev.motif_acquittement = examen_.urgence_vitale
+                ? "Code AVC : bénéfice de l'imagerie > risque rénal ; hydratation et créatinine 48–72 h prescrites"
+                : "Bénéfice/risque validé ; plan de prévention prescrit";
+            ev.acteur_acquittement_id = user_.id;
+        }
+    }
+    examen_.evaluations = evals;
+    step4_->set_verification_state(examen_, evals, user_);
+    shoot(this, QStringLiteral("4_verification_derogation"));
+
+    const bool blocked = std::any_of(evals.begin(), evals.end(), [](const auto& ev) {
+        return ev.niveau == ines::domain::NiveauAlerte::BLOQUANTE;
+    });
+    if (!blocked) {
+        examen_.statut = ines::domain::StatutExamen::VALIDE;
+        examen_.medecin_prescripteur_id = user_.id;
+        examen_.medecin_prescripteur_nom = user_.nom;
+        step5_->load_examen(examen_);
+        apply_rbac_and_status();
+        show_step(4);
+        scroll_to(step5_, "renalPlanGroup");
+        shoot(this, QStringLiteral("5_tracabilite"));
+    }
+
+    // "Pourquoi ?" for the most severe fired rule.
+    std::string code = evals.empty() ? std::string("R-REN-03") : evals.front().regle_code;
+    for (const auto& ev : evals) {
+        if (ev.niveau == ines::domain::NiveauAlerte::BLOQUANTE) { code = ev.regle_code; break; }
+        if (ev.niveau == ines::domain::NiveauAlerte::AVERTISSEMENT) code = ev.regle_code;
+    }
+    QDialog* dlg = make_rule_provenance_dialog(this, code);
+    dlg->resize(900, 520);
+    dlg->show();
+    shoot(dlg, QStringLiteral("pourquoi_") + QString::fromStdString(code));
+    dlg->close();
+    return ok;
 }
 
 } // namespace ines::ui

@@ -163,7 +163,7 @@ void Step1PatientWidget::setup_ui() {
     main_layout->setSpacing(12);
 
     // 1. Consent & Vital Emergency Banner
-    auto* legal_group = new QGroupBox(QStringLiteral("Cadre réglementaire & Urgence vitale"), content);
+    auto* legal_group = new QGroupBox(QStringLiteral("Cadre réglementaire && Urgence vitale"), content);
     auto* legal_layout = new QGridLayout(legal_group);
     legal_layout->setSpacing(10);
 
@@ -186,7 +186,7 @@ void Step1PatientWidget::setup_ui() {
     main_layout->addWidget(legal_group);
 
     // 2. Identity & Anthropometry
-    auto* id_group = new QGroupBox(QStringLiteral("Identité du patient & Anthropométrie"), content);
+    auto* id_group = new QGroupBox(QStringLiteral("Identité du patient && Anthropométrie"), content);
     auto* id_grid = new QGridLayout(id_group);
     id_grid->setSpacing(10);
 
@@ -241,7 +241,7 @@ void Step1PatientWidget::setup_ui() {
     main_layout->addWidget(id_group);
 
     // 3. Renal function & live CKD-EPI 2021 / Revised Schwartz
-    auto* renal_group = new QGroupBox(QStringLiteral("Bilan rénal & Calcul automatique du DFGe"), content);
+    auto* renal_group = new QGroupBox(QStringLiteral("Bilan rénal && Calcul automatique du DFGe"), content);
     auto* renal_vbox = new QVBoxLayout(renal_group);
     renal_vbox->setSpacing(10);
 
@@ -333,6 +333,7 @@ void Step1PatientWidget::setup_ui() {
     main_layout->addWidget(renal_group);
 
     risk_profile_box_ = new QGroupBox(QStringLiteral("Profil de risque rénal (IRA post-contraste)"), content);
+    risk_profile_box_->setObjectName(QStringLiteral("riskProfileBox"));
     risk_profile_layout_ = new QVBoxLayout(risk_profile_box_);
     risk_profile_layout_->setSpacing(4);
     main_layout->addWidget(risk_profile_box_);
@@ -341,7 +342,7 @@ void Step1PatientWidget::setup_ui() {
     auto* risk_row = new QHBoxLayout();
     risk_row->setSpacing(12);
 
-    auto* comorb_group = new QGroupBox(QStringLiteral("Terrain & Comorbidités"), content);
+    auto* comorb_group = new QGroupBox(QStringLiteral("Terrain && Comorbidités"), content);
     auto* comorb_grid = new QGridLayout(comorb_group);
     comorb_grid->setSpacing(8);
 
@@ -379,7 +380,7 @@ void Step1PatientWidget::setup_ui() {
     comorb_grid->addWidget(new QLabel(QStringLiteral("Statut dialyse :"), comorb_group), 6, 0);
     comorb_grid->addWidget(dialysis_combo_, 6, 1);
 
-    auto* med_group = new QGroupBox(QStringLiteral("Traitements & Exposition iodée récente"), content);
+    auto* med_group = new QGroupBox(QStringLiteral("Traitements && Exposition iodée récente"), content);
     auto* med_layout = new QVBoxLayout(med_group);
     med_layout->setSpacing(8);
 
@@ -1034,7 +1035,10 @@ void Step1PatientWidget::set_route(ines::domain::VoieAdministration voie) {
 void Step1PatientWidget::update_risk_profile() {
     if (risk_profile_layout_ == nullptr) return;
     while (auto* item = risk_profile_layout_->takeAt(0)) {
-        if (auto* w = item->widget()) w->deleteLater();
+        if (auto* w = item->widget()) {
+            w->hide(); // deleteLater() keeps painting until the event loop runs
+            w->deleteLater();
+        }
         delete item;
     }
     ines::domain::Examen ex;

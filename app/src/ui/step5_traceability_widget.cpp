@@ -123,8 +123,9 @@ void Step5TraceabilityWidget::setup_ui() {
 
     // 0. Renal prevention plan + post-contrast follow-up (R4, R6, R7)
     auto* renal_group = new QGroupBox(
-        QStringLiteral("0. Plan de prévention de l'IRA post-contraste & suivi (proposition — validation clinicien)"),
+        QStringLiteral("0. Plan de prévention de l'IRA post-contraste && suivi (proposition — validation clinicien)"),
         content);
+    renal_group->setObjectName(QStringLiteral("renalPlanGroup"));
     auto* renal_layout = new QVBoxLayout(renal_group);
     renal_plan_label_ = new QLabel(renal_group);
     renal_plan_label_->setWordWrap(true);
@@ -168,7 +169,7 @@ void Step5TraceabilityWidget::setup_ui() {
 
     // 1. Administration & Traceability Group
     auto* admin_group = new QGroupBox(
-        QStringLiteral("1. Traçabilité de l'administration & pharmacovigilance (R-TRA-01 .. R-TRA-03)"), content);
+        QStringLiteral("1. Traçabilité de l'administration && pharmacovigilance (R-TRA-01 .. R-TRA-03)"), content);
     auto* admin_grid = new QGridLayout(admin_group);
     admin_grid->setHorizontalSpacing(14);
     admin_grid->setVerticalSpacing(8);

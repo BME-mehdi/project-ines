@@ -114,8 +114,8 @@ void AdminPanelWidget::setup_ui() {
 
     tabs_ = new QTabWidget(this);
     tabs_->addTab(build_users_tab(), QStringLiteral("Utilisateurs"));
-    tabs_->addTab(build_products_tab(), QStringLiteral("Produits & Lots PCT"));
-    tabs_->addTab(build_rules_protocols_tab(), QStringLiteral("Règles (35) & Protocoles"));
+    tabs_->addTab(build_products_tab(), QStringLiteral("Produits && Lots PCT"));
+    tabs_->addTab(build_rules_protocols_tab(), QStringLiteral("Règles (44) && Protocoles"));
     tabs_->addTab(build_audit_tab(), QStringLiteral("Journal d'Audit SHA-256"));
     root->addWidget(tabs_, 1);
 
@@ -222,7 +222,7 @@ QWidget* AdminPanelWidget::build_products_tab() {
             this, &AdminPanelWidget::on_product_row_selected);
     layout->addWidget(products_table_, 3);
 
-    auto* form_group = new QGroupBox(QStringLiteral("Ajouter / Mettre à jour un produit & lot PCT"), page);
+    auto* form_group = new QGroupBox(QStringLiteral("Ajouter / Mettre à jour un produit && lot PCT"), page);
     auto* form_vbox = new QVBoxLayout(form_group);
     auto* form = new QFormLayout();
 
@@ -286,7 +286,7 @@ QWidget* AdminPanelWidget::build_products_tab() {
     form_vbox->addLayout(form);
 
     auto* btn_row = new QHBoxLayout();
-    save_prod_btn_ = new QPushButton(QStringLiteral("Enregistrer produit & lot"), form_group);
+    save_prod_btn_ = new QPushButton(QStringLiteral("Enregistrer produit && lot"), form_group);
     save_prod_btn_->setStyleSheet(QStringLiteral("background: #0284C7; color: white; font-weight: 600; padding: 6px 12px;"));
     clear_prod_btn_ = new QPushButton(QStringLiteral("Nouveau"), form_group);
     connect(save_prod_btn_, &QPushButton::clicked, this, &AdminPanelWidget::on_save_product_clicked);
@@ -372,7 +372,7 @@ QWidget* AdminPanelWidget::build_audit_tab() {
     audit_integrity_badge_->setMinimumHeight(32);
     top_bar->addWidget(audit_integrity_badge_, 1);
 
-    refresh_audit_btn_ = new QPushButton(QStringLiteral("Rafraîchir & Vérifier chaîne SHA-256"), page);
+    refresh_audit_btn_ = new QPushButton(QStringLiteral("Rafraîchir && Vérifier chaîne SHA-256"), page);
     connect(refresh_audit_btn_, &QPushButton::clicked,
             this, &AdminPanelWidget::on_refresh_audit_clicked);
     top_bar->addWidget(refresh_audit_btn_);

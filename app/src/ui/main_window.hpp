@@ -34,6 +34,12 @@ class MainWindow : public QMainWindow {
     Q_OBJECT
 
 public:
+    /**
+     * @brief Headless capture (--capture): loads a prepared exam and saves one PNG per step,
+     * an acknowledged-override view and a "Pourquoi ?" dialog to @p outdir. Synthetic data only.
+     */
+    bool capture_screens(const ines::domain::Examen& examen, const QString& outdir, const QString& prefix);
+
     /** @brief Constructs the clinical workflow window for an authenticated user. */
     explicit MainWindow(ines::storage::Database& db,
                         const ines::domain::Utilisateur& user,

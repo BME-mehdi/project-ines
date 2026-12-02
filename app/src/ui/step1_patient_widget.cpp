@@ -409,10 +409,11 @@ void Step1PatientWidget::setup_ui() {
                                      med_group));
     prior_injections_table_ = make_editable_table(
         med_group, {QStringLiteral("Examen"), QStringLiteral("Heures avant"), QStringLiteral("Volume (mL)"),
-                    QStringLiteral("mg I/mL")});
+                    QStringLiteral("mg I/mL"), QStringLiteral("Même séance (oui/non)")});
     med_layout->addWidget(table_with_buttons(
         med_group, prior_injections_table_,
-        {QStringLiteral("Angioscanner TSA"), QStringLiteral("1"), QStringLiteral("80"), QStringLiteral("350")},
+        {QStringLiteral("Angioscanner TSA"), QStringLiteral("0"), QStringLiteral("80"), QStringLiteral("350"),
+         QStringLiteral("oui")},
         [this]() { notify_changed(); }));
     med_layout->addStretch(1);
 
@@ -712,7 +713,8 @@ void Step1PatientWidget::load_patient(const ines::domain::Patient& p) {
         for (const auto& inj : p.dossier.injections_72h) {
             append_row(prior_injections_table_,
                        {QString::fromStdString(inj.libelle), QString::number(inj.heures_avant, 'g', 4),
-                        QString::number(inj.volume_ml, 'g', 4), QString::number(inj.concentration_mg_i_ml, 'g', 4)});
+                        QString::number(inj.volume_ml, 'g', 4), QString::number(inj.concentration_mg_i_ml, 'g', 4),
+                        inj.meme_seance ? QStringLiteral("oui") : QStringLiteral("non")});
         }
         const int d_idx = dialysis_combo_->findData(static_cast<int>(p.dossier.dialyse));
         dialysis_combo_->setCurrentIndex(d_idx >= 0 ? d_idx : 0);
@@ -824,7 +826,8 @@ ines::domain::Patient Step1PatientWidget::build_patient_snapshot() const {
         if (vol <= 0.0) continue;
         p.dossier.injections_72h.push_back({cell_text(prior_injections_table_, r, 0).toStdString(),
                                             cell_double(prior_injections_table_, r, 1, 0.0), vol,
-                                            cell_double(prior_injections_table_, r, 3, 350.0)});
+                                            cell_double(prior_injections_table_, r, 3, 350.0),
+                                            cell_text(prior_injections_table_, r, 4).toLower().startsWith('o')});
     }
 
     p.dossier.metformine = metformine_chk_->isChecked();

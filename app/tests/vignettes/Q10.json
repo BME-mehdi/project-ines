@@ -1,0 +1,34 @@
+{
+  "id": "Q10",
+  "titre": "Omar, 19 ans, réanimation, injecté hier, DFGe 80",
+  "today": "2026-11-27",
+  "source": "CONTRAST-QUEST (cas du quiz, fichier source absent du dépôt : données reprises du tableau du brief) ; verdict CIRTACI V2.4",
+  "notes": "Seuil réanimation 45 (ESUR) non applicable : DFGe 80.",
+  "patient": {
+    "nom": "Omar F. (synthétique)",
+    "age": 19,
+    "sexe": "M",
+    "poids_kg": 72,
+    "taille_cm": 170,
+    "antecedents": [
+      "reanimation"
+    ],
+    "contexte_aigu": true,
+    "heures_depuis_derniere_injection": 24,
+    "creatinine_umol_l": 90,
+    "date_creatinine": "2026-11-26",
+    "dfg_saisi": 80
+  },
+  "examen": {
+    "protocole": "BRAIN_CT",
+    "produit": "OMNIPAQUE_350",
+    "voie": "IV"
+  },
+  "attendu": {
+    "verdict": "POSSIBLE",
+    "ne_doit_pas_declencher": [
+      "R-DEL-01",
+      "R-REN-13"
+    ]
+  }
+}

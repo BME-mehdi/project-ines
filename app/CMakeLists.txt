@@ -16,6 +16,7 @@ add_library(ines_core STATIC
     src/core/storage/database.cpp
     src/core/interop/fhir_exporter.cpp
     src/core/renal/renal_assessment.cpp
+    src/core/vignette/vignette.cpp
 )
 
 # Embed data/rules.json as the engine's built-in default (re-configures when any data file changes).
@@ -80,10 +81,11 @@ if(UI_READY)
 endif()
 
 enable_testing()
-add_executable(ines_tests tests/test_core_suite.cpp tests/test_renal.cpp)
+add_executable(ines_tests tests/test_core_suite.cpp tests/test_renal.cpp tests/test_vignettes.cpp)
 target_link_libraries(ines_tests PRIVATE ines_core GTest::gtest_main)
 target_compile_definitions(ines_tests PRIVATE
     INES_DATA_DIR="${CMAKE_CURRENT_BINARY_DIR}/data"
+    INES_VIGNETTE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/vignettes"
 )
 target_compile_options(ines_tests PRIVATE -Wall -Wextra)
 include(GoogleTest)

@@ -1,0 +1,29 @@
+{
+  "id": "Q1",
+  "titre": "Wajdi, 32 ans, DFGe 100, sans antécédent",
+  "today": "2026-11-27",
+  "source": "CONTRAST-QUEST (cas du quiz, fichier source absent du dépôt : données reprises du tableau du brief) ; verdict CIRTACI V2.4",
+  "notes": "",
+  "patient": {
+    "nom": "Wajdi T. (synthétique)",
+    "age": 32,
+    "sexe": "M",
+    "poids_kg": 75,
+    "taille_cm": 170,
+    "creatinine_umol_l": 80,
+    "date_creatinine": "2026-11-20",
+    "dfg_saisi": 100
+  },
+  "examen": {
+    "protocole": "BRAIN_CT",
+    "produit": "OMNIPAQUE_350",
+    "voie": "IV"
+  },
+  "attendu": {
+    "verdict": "POSSIBLE",
+    "ne_doit_pas_declencher": [
+      "R-REN-03",
+      "R-REN-14"
+    ]
+  }
+}

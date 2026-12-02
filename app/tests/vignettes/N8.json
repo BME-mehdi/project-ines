@@ -1,0 +1,31 @@
+{
+  "id": "N8",
+  "titre": "Enfant, 12 ans, 150 cm, créatinine 60 µmol/L — scanner cérébral (fiche 17)",
+  "today": "2026-11-27",
+  "source": "Cas neuro synthétiques du brief (N1–N8) ; CIRTACI V2.4, fiches neuro du service",
+  "notes": "Volume de 40 mL choisi pour le cas (≈ 1 mL/kg) ; la valeur exacte de la fiche 17 n'est pas vérifiée [À VÉRIFIER]. Bornes de volume adultes non appliquées < 18 ans.",
+  "patient": {
+    "nom": "Enfant N8 (synthétique)",
+    "age": 12,
+    "sexe": "F",
+    "poids_kg": 40,
+    "taille_cm": 150,
+    "creatinine_umol_l": 60,
+    "date_creatinine": "2026-11-20"
+  },
+  "examen": {
+    "protocole": "BRAIN_CT",
+    "produit": "OMNIPAQUE_350",
+    "voie": "IV",
+    "volume_ml": 40,
+    "debit_ml_s": 1.5,
+    "calibre_g": 20
+  },
+  "attendu": {
+    "verdict": "POSSIBLE",
+    "doit_declencher": [
+      "R-PAR-03"
+    ],
+    "dfg": 91.3
+  }
+}

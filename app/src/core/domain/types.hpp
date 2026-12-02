@@ -77,6 +77,7 @@ struct InjectionAnterieure {
     double heures_avant = 0.0;    // hours before the planned exam
     double volume_ml = 0.0;
     double concentration_mg_i_ml = 350.0;
+    bool meme_seance = false; // same session (e.g. TSA CTA + CTP chain): counts in the ledger, not in the delay
 };
 
 struct Allergie {

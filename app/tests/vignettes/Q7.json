@@ -1,0 +1,35 @@
+{
+  "id": "Q7",
+  "titre": "Mejda, 45 ans, « allergie aux fruits de mer », DFGe 75",
+  "today": "2026-11-27",
+  "source": "CONTRAST-QUEST (cas du quiz, fichier source absent du dépôt : données reprises du tableau du brief) ; verdict CIRTACI V2.4",
+  "notes": "",
+  "patient": {
+    "nom": "Mejda A. (synthétique)",
+    "age": 45,
+    "sexe": "F",
+    "poids_kg": 64,
+    "taille_cm": 170,
+    "antecedents": [
+      "allergie_fruits_de_mer"
+    ],
+    "creatinine_umol_l": 80,
+    "date_creatinine": "2026-11-20",
+    "dfg_saisi": 75
+  },
+  "examen": {
+    "protocole": "BRAIN_CT",
+    "produit": "OMNIPAQUE_350",
+    "voie": "IV"
+  },
+  "attendu": {
+    "verdict": "POSSIBLE",
+    "doit_declencher": [
+      "R-ALL-03"
+    ],
+    "ne_doit_pas_declencher": [
+      "R-ALL-01",
+      "R-ALL-02"
+    ]
+  }
+}

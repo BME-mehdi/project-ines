@@ -183,6 +183,7 @@ double cumul_iode_72h_g(const std::vector<ines::domain::InjectionAnterieure>& an
 std::optional<double> heures_depuis_derniere_injection(const ines::domain::DossierMedical& dossier) {
     std::optional<double> h = dossier.heures_depuis_derniere_injection_iodee;
     for (const auto& inj : dossier.injections_72h) {
+        if (inj.meme_seance) continue; // one exam session, not a second exam
         if (!h.has_value() || inj.heures_avant < *h) h = inj.heures_avant;
     }
     return h;

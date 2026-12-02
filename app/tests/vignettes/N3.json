@@ -1,0 +1,43 @@
+{
+  "id": "N3",
+  "titre": "Hospitalisé, créatinine 80 → 140 µmol/L en 36 h — angioscanner cérébral artériel",
+  "today": "2026-11-27",
+  "source": "Cas neuro synthétiques du brief (N1–N8) ; CIRTACI V2.4, fiches neuro du service",
+  "notes": "",
+  "patient": {
+    "nom": "Patient N3 (synthétique)",
+    "age": 70,
+    "sexe": "M",
+    "poids_kg": 74,
+    "taille_cm": 170,
+    "contexte_aigu": true,
+    "creatinine_umol_l": 140,
+    "date_creatinine": "2026-11-26",
+    "historique_creatinine": [
+      {
+        "date": "2026-11-25T08:00",
+        "umol_l": 80
+      },
+      {
+        "date": "2026-11-26T20:00",
+        "umol_l": 140
+      }
+    ]
+  },
+  "examen": {
+    "protocole": "CTA_ART",
+    "produit": "OMNIPAQUE_350",
+    "voie": "IV"
+  },
+  "attendu": {
+    "verdict": "PRECAUTIONS",
+    "doit_declencher": [
+      "R-REN-12",
+      "R-REN-03",
+      "R-REN-14"
+    ],
+    "plan_contient": [
+      "Hydratation IV 7–15 mL/kg"
+    ]
+  }
+}

@@ -72,7 +72,7 @@ double cumul_iode_72h_g(const std::vector<ines::domain::InjectionAnterieure>& an
                         double volume_actuel_ml,
                         double concentration_actuelle_mg_i_ml);
 
-/// Hours since the most recent previous injection (field or 72 h list), if known.
+/// Hours since the most recent previous injection (field or 72 h list, same-session acquisitions excluded), if known.
 std::optional<double> heures_depuis_derniere_injection(const ines::domain::DossierMedical& dossier);
 
 // ---------- R3: risk profile ----------

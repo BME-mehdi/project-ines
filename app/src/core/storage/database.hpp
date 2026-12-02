@@ -138,5 +138,7 @@ private:
 /// Exam snapshot (de)serialisation, as stored in SQLite. Also used by the vignette runner and capture mode.
 std::string examen_to_json(const ines::domain::Examen& ex);
 std::optional<ines::domain::Examen> examen_from_json(const std::string& json);
+/// Parses a products JSON file (data/products_tunisia.json format).
+std::vector<ines::domain::ProduitContraste> load_products_from_json(const std::string& path);
 
 } // namespace ines::storage

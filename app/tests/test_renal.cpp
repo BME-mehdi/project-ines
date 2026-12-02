@@ -201,6 +201,20 @@ TEST(RenalRules, DelayRuleFiresWhenEgfrUnknown) {
     EXPECT_FALSE(fired(engine().evaluate(ex, kToday), "R-DEL-01"));
 }
 
+TEST(RenalRules, SameSessionAcquisitionCountsInLedgerNotInDelay) {
+    Examen ex = base_exam();
+    ex.protocole.volume_ml = 50.0;
+    InjectionAnterieure tsa{"Angioscanner TSA", 0.25, 80.0, 350.0};
+    tsa.meme_seance = true;
+    ex.patient.dossier.injections_72h = {tsa};
+    const auto evals = engine().evaluate(ex, kToday);
+    EXPECT_FALSE(fired(evals, "R-DEL-01"));
+    EXPECT_TRUE(fired(evals, "R-DOS-01"));
+    EXPECT_FALSE(ines::renal::heures_depuis_derniere_injection(ex.patient.dossier).has_value());
+    ex.patient.dossier.injections_72h[0].meme_seance = false; // a separate earlier exam
+    EXPECT_TRUE(fired(engine().evaluate(ex, kToday), "R-DEL-01"));
+}
+
 TEST(RenalRules, IcuThresholdIsInformationOnly) {
     Examen ex = base_exam();
     set_egfr(ex, 40.0);

@@ -368,7 +368,8 @@ QJsonObject patient_to_json(const domain::Patient& p) {
         prev.append(QJsonObject{{"libelle", qstr(inj.libelle)},
                                 {"heures_avant", inj.heures_avant},
                                 {"volume_ml", inj.volume_ml},
-                                {"concentration_mg_i_ml", inj.concentration_mg_i_ml}});
+                                {"concentration_mg_i_ml", inj.concentration_mg_i_ml},
+                                {"meme_seance", inj.meme_seance}});
     }
     dos.insert("injections_72h", prev);
     dos.insert("bilan_renal", br);
@@ -427,7 +428,8 @@ domain::Patient json_to_patient(const QJsonObject& obj) {
         const QJsonObject o = v.toObject();
         p.dossier.injections_72h.push_back({stdstr(o.value("libelle")), o.value("heures_avant").toDouble(),
                                             o.value("volume_ml").toDouble(),
-                                            o.value("concentration_mg_i_ml").toDouble(350.0)});
+                                            o.value("concentration_mg_i_ml").toDouble(350.0),
+                                            o.value("meme_seance").toBool()});
     }
 
     const QJsonObject br = dos.value("bilan_renal").toObject();
@@ -973,6 +975,10 @@ std::string compute_audit_hash(const std::string& prev_hash,
 
 std::string examen_to_json(const domain::Examen& ex) {
     return serialize_examen_snapshot(ex);
+}
+
+std::vector<domain::ProduitContraste> load_products_from_json(const std::string& path) {
+    return parse_products_json_file(path);
 }
 
 std::optional<domain::Examen> examen_from_json(const std::string& json) {

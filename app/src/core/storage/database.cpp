@@ -333,6 +333,7 @@ QJsonObject patient_to_json(const domain::Patient& p) {
     al.insert("reaction_description", qstr(p.dossier.allergie.reaction_description));
     al.insert("skin_negative_ids", string_vec_to_json(p.dossier.allergie.skin_negative_ids));
     al.insert("skin_positive_ids", string_vec_to_json(p.dossier.allergie.skin_positive_ids));
+    al.insert("allergie_fruits_de_mer_ou_iode", p.dossier.allergie.allergie_fruits_de_mer_ou_iode);
 
     QJsonObject dos;
     dos.insert("id", qstr(p.dossier.id));
@@ -354,6 +355,22 @@ QJsonObject patient_to_json(const domain::Patient& p) {
     dos.insert("diuretiques", p.dossier.diuretiques);
     set_opt_double(dos, "heures_depuis_derniere_injection_iodee",
                    p.dossier.heures_depuis_derniere_injection_iodee);
+    dos.insert("reanimation", p.dossier.reanimation);
+    dos.insert("grossesse", p.dossier.grossesse);
+    QJsonArray hist;
+    for (const auto& m : p.dossier.historique_creatinine) {
+        hist.append(QJsonObject{{"date_heure_iso", qstr(m.date_heure_iso)},
+                                {"creatinine_umol_l", m.creatinine_umol_l}});
+    }
+    dos.insert("historique_creatinine", hist);
+    QJsonArray prev;
+    for (const auto& inj : p.dossier.injections_72h) {
+        prev.append(QJsonObject{{"libelle", qstr(inj.libelle)},
+                                {"heures_avant", inj.heures_avant},
+                                {"volume_ml", inj.volume_ml},
+                                {"concentration_mg_i_ml", inj.concentration_mg_i_ml}});
+    }
+    dos.insert("injections_72h", prev);
     dos.insert("bilan_renal", br);
     dos.insert("allergie", al);
 
@@ -399,6 +416,19 @@ domain::Patient json_to_patient(const QJsonObject& obj) {
     p.dossier.diuretiques = dos.value("diuretiques").toBool();
     p.dossier.heures_depuis_derniere_injection_iodee =
         get_opt_double(dos, "heures_depuis_derniere_injection_iodee");
+    p.dossier.reanimation = dos.value("reanimation").toBool();
+    p.dossier.grossesse = dos.value("grossesse").toBool();
+    for (const auto& v : dos.value("historique_creatinine").toArray()) {
+        const QJsonObject o = v.toObject();
+        p.dossier.historique_creatinine.push_back(
+            {stdstr(o.value("date_heure_iso")), o.value("creatinine_umol_l").toDouble()});
+    }
+    for (const auto& v : dos.value("injections_72h").toArray()) {
+        const QJsonObject o = v.toObject();
+        p.dossier.injections_72h.push_back({stdstr(o.value("libelle")), o.value("heures_avant").toDouble(),
+                                            o.value("volume_ml").toDouble(),
+                                            o.value("concentration_mg_i_ml").toDouble(350.0)});
+    }
 
     const QJsonObject br = dos.value("bilan_renal").toObject();
     p.dossier.bilan_renal.id = stdstr(br.value("id"));
@@ -424,6 +454,7 @@ domain::Patient json_to_patient(const QJsonObject& obj) {
         json_to_string_vec(al.value("skin_negative_ids").toArray());
     p.dossier.allergie.skin_positive_ids =
         json_to_string_vec(al.value("skin_positive_ids").toArray());
+    p.dossier.allergie.allergie_fruits_de_mer_ou_iode = al.value("allergie_fruits_de_mer_ou_iode").toBool();
     return p;
 }
 
@@ -715,6 +746,8 @@ std::string serialize_examen_snapshot(const domain::Examen& ex) {
         e.insert("cds_indicator", qstr(ev.cds_indicator));
         e.insert("source", qstr(ev.source));
         e.insert("message_fr", qstr(ev.message_fr));
+        e.insert("source_key", qstr(ev.source_key));
+        e.insert("version", qstr(ev.version));
         e.insert("acquittee", ev.acquittee);
         e.insert("motif_acquittement", qstr(ev.motif_acquittement));
         e.insert("derogation", ev.derogation);
@@ -727,6 +760,14 @@ std::string serialize_examen_snapshot(const domain::Examen& ex) {
     if (ex.injection.has_value()) {
         obj.insert("injection", injection_to_json(*ex.injection));
     }
+    QJsonObject suivi;
+    suivi.insert("programme", ex.suivi.programme);
+    suivi.insert("echeance_iso", qstr(ex.suivi.echeance_iso));
+    set_opt_double(suivi, "creatinine_controle_umol_l", ex.suivi.creatinine_controle_umol_l);
+    suivi.insert("heures_apres_injection", ex.suivi.heures_apres_injection);
+    suivi.insert("date_controle_iso", qstr(ex.suivi.date_controle_iso));
+    obj.insert("suivi", suivi);
+    obj.insert("conseil_bas_kv_accepte", ex.conseil_bas_kv_accepte);
 
     return QJsonDocument(obj).toJson(QJsonDocument::Compact).toStdString();
 }
@@ -769,6 +810,8 @@ std::optional<domain::Examen> deserialize_examen_snapshot(const std::string& jso
         ev.cds_indicator = stdstr(e.value("cds_indicator"));
         ev.source = stdstr(e.value("source"));
         ev.message_fr = stdstr(e.value("message_fr"));
+        ev.source_key = stdstr(e.value("source_key"));
+        ev.version = stdstr(e.value("version"));
         ev.acquittee = e.value("acquittee").toBool();
         ev.motif_acquittement = stdstr(e.value("motif_acquittement"));
         ev.derogation = e.value("derogation").toBool();
@@ -780,6 +823,13 @@ std::optional<domain::Examen> deserialize_examen_snapshot(const std::string& jso
     if (obj.contains("injection") && obj.value("injection").isObject()) {
         ex.injection = json_to_injection(obj.value("injection").toObject());
     }
+    const QJsonObject suivi = obj.value("suivi").toObject();
+    ex.suivi.programme = suivi.value("programme").toBool();
+    ex.suivi.echeance_iso = stdstr(suivi.value("echeance_iso"));
+    ex.suivi.creatinine_controle_umol_l = get_opt_double(suivi, "creatinine_controle_umol_l");
+    ex.suivi.heures_apres_injection = suivi.value("heures_apres_injection").toDouble();
+    ex.suivi.date_controle_iso = stdstr(suivi.value("date_controle_iso"));
+    ex.conseil_bas_kv_accepte = obj.value("conseil_bas_kv_accepte").toBool();
     return ex;
 }
 
@@ -920,6 +970,14 @@ std::string compute_audit_hash(const std::string& prev_hash,
 }
 
 } // namespace
+
+std::string examen_to_json(const domain::Examen& ex) {
+    return serialize_examen_snapshot(ex);
+}
+
+std::optional<domain::Examen> examen_from_json(const std::string& json) {
+    return deserialize_examen_snapshot(json);
+}
 
 Database::Database(const std::string& db_path) : db_path_(db_path) {
     if (db_path_ != ":memory:" && !db_path_.empty()) {

@@ -15,11 +15,20 @@ add_library(ines_core STATIC
     src/core/rules/rules_engine.cpp
     src/core/storage/database.cpp
     src/core/interop/fhir_exporter.cpp
+    src/core/renal/renal_assessment.cpp
 )
+
+# Embed data/rules.json as the engine's built-in default (re-configures when any data file changes).
+file(GLOB INES_DATA_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/data/*.json)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${INES_DATA_FILES})
+file(READ ${CMAKE_CURRENT_SOURCE_DIR}/data/rules.json INES_RULES_JSON)
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/embedded_rules.hpp
+    "#pragma once\nnamespace ines::rules {\ninline constexpr const char kEmbeddedRulesJson[] = R\"INESRULES(${INES_RULES_JSON})INESRULES\";\n}\n")
 
 target_include_directories(ines_core PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     ${CMAKE_CURRENT_SOURCE_DIR}/../ai_modules/cpp/include
+    ${CMAKE_CURRENT_BINARY_DIR}/generated
 )
 
 target_link_libraries(ines_core PUBLIC
@@ -70,7 +79,7 @@ if(UI_READY)
 endif()
 
 enable_testing()
-add_executable(ines_tests tests/test_core_suite.cpp)
+add_executable(ines_tests tests/test_core_suite.cpp tests/test_renal.cpp)
 target_link_libraries(ines_tests PRIVATE ines_core GTest::gtest_main)
 target_compile_definitions(ines_tests PRIVATE
     INES_DATA_DIR="${CMAKE_CURRENT_BINARY_DIR}/data"
@@ -78,3 +87,8 @@ target_compile_definitions(ines_tests PRIVATE
 target_compile_options(ines_tests PRIVATE -Wall -Wextra)
 include(GoogleTest)
 gtest_discover_tests(ines_tests WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}")
+
+# AI module self-checks (assert-based main), previously not run by ctest.
+add_executable(ai_module_tests ${CMAKE_CURRENT_SOURCE_DIR}/../ai_modules/cpp/tests/test_ai_modules.cpp)
+target_compile_options(ai_module_tests PRIVATE -UNDEBUG)
+add_test(NAME AiModules.SelfChecks COMMAND ai_module_tests)

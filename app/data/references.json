@@ -1,0 +1,226 @@
+[
+  {
+    "key": "CIRTACI-REIN-2.4",
+    "citation_vancouver": "SFR-CIRTACI. Rein et produits de contraste. Fiche de recommandation pour la pratique clinique, version 2.4. Société française de radiologie ; décembre 2020 (validée par la SFNDT).",
+    "doi": null,
+    "pmid": null,
+    "note": "PDF in repository: CIRTACI Fiche Rein_2020_2_4_0.pdf",
+    "verified": true
+  },
+  {
+    "key": "CIRTACI-ALLERGIE",
+    "citation_vancouver": "SFR-CIRTACI. Produits de contraste et allergie : hypersensibilité de type immédiat. Fiche de recommandation pour la pratique clinique.",
+    "doi": null,
+    "pmid": null,
+    "note": "Not in repository; version and date to confirm",
+    "verified": false
+  },
+  {
+    "key": "LERONDEAU-2016",
+    "citation_vancouver": "Lerondeau B, Trechot P, Waton J, Poreaux C, Luc A, Schmutz JL, et al. Analysis of cross-reactivity among radiocontrast media in 97 hypersensitivity reactions. J Allergy Clin Immunol. 2016;137(2):633-635.e4.",
+    "doi": "10.1016/j.jaci.2015.07.035",
+    "pmid": "26428955",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "ESUR-PCAKI-1",
+    "citation_vancouver": "van der Molen AJ, Reimer P, Dekkers IA, Bongartz G, Bellin MF, Bertolotto M, et al. Post-contrast acute kidney injury - Part 1: Definition, clinical features, incidence, role of contrast medium and risk factors. Eur Radiol. 2018;28(7):2845-55.",
+    "doi": "10.1007/s00330-017-5246-5",
+    "pmid": "29426991",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "ESUR-PCAKI-2",
+    "citation_vancouver": "van der Molen AJ, Reimer P, Dekkers IA, Bongartz G, Bellin MF, Bertolotto M, et al. Post-contrast acute kidney injury. Part 2: risk stratification, role of hydration and other prophylactic measures, patients taking metformin and chronic dialysis patients. Eur Radiol. 2018;28(7):2856-69.",
+    "doi": "10.1007/s00330-017-5247-4",
+    "pmid": "29417249",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "ACR-NKF-2020",
+    "citation_vancouver": "Davenport MS, Perazella MA, Yee J, Dillman JR, Fine D, McDonald RJ, et al. Use of intravenous iodinated contrast media in patients with kidney disease: consensus statements from the American College of Radiology and the National Kidney Foundation. Radiology. 2020;294(3):660-8.",
+    "doi": "10.1148/radiol.2019192094",
+    "pmid": "31961246",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "KDIGO-AKI-2012",
+    "citation_vancouver": "Kidney Disease: Improving Global Outcomes (KDIGO) Acute Kidney Injury Work Group. KDIGO Clinical Practice Guideline for Acute Kidney Injury. Kidney Int Suppl. 2012;2(1):1-138.",
+    "doi": null,
+    "pmid": null,
+    "note": "Citation as given in the brief; not checked in PubMed",
+    "verified": false
+  },
+  {
+    "key": "CKD-EPI-2021",
+    "citation_vancouver": "Inker LA, Eneanya ND, Coresh J, Tighiouart H, Wang D, Sang Y, et al. New creatinine- and cystatin C-based equations to estimate GFR without race. N Engl J Med. 2021;385(19):1737-49.",
+    "doi": "10.1056/NEJMoa2102953",
+    "pmid": "34554658",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "SCHWARTZ-2009",
+    "citation_vancouver": "Schwartz GJ, Muñoz A, Schneider MF, Mak RH, Kaskel F, Warady BA, et al. New equations to estimate GFR in children with CKD. J Am Soc Nephrol. 2009;20(3):629-37.",
+    "doi": "10.1681/ASN.2008030287",
+    "pmid": "19158356",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "EKFC-2021",
+    "citation_vancouver": "Pottel H, Björk J, Courbebaisse M, Couzi L, Ebert N, Eriksen BO, et al. Development and validation of a modified full age spectrum creatinine-based equation to estimate glomerular filtration rate. Ann Intern Med. 2021;174(2):183-91.",
+    "doi": "10.7326/M20-4366",
+    "pmid": "33166224",
+    "note": "Listed only; EKFC not implemented (coefficients not verified)",
+    "verified": true
+  },
+  {
+    "key": "CHEN-KGFR-2013",
+    "citation_vancouver": "Chen S. Retooling the creatinine clearance equation to estimate kinetic GFR when the plasma creatinine is changing acutely. J Am Soc Nephrol. 2013;24(6):877-88.",
+    "doi": "10.1681/ASN.2012070653",
+    "pmid": "23704286",
+    "note": "Formula taken from the restatement in CHEN-2019 (eq. 8)",
+    "verified": true
+  },
+  {
+    "key": "CHEN-2019",
+    "citation_vancouver": "Chen S, Chiaramonte R. Estimating creatinine clearance in the nonsteady state: the determination and role of the true average creatinine concentration. Kidney Med. 2019;1(4):207-16.",
+    "doi": "10.1016/j.xkme.2019.06.002",
+    "pmid": "32734201",
+    "note": "Volume/pages to confirm",
+    "verified": true
+  },
+  {
+    "key": "ESUR-PREG-2005",
+    "citation_vancouver": "Webb JA, Thomsen HS, Morcos SK; Members of Contrast Media Safety Committee of ESUR. The use of iodinated and gadolinium contrast media during pregnancy and lactation. Eur Radiol. 2005;15(6):1234-40.",
+    "doi": "10.1007/s00330-004-2583-y",
+    "pmid": "15609057",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "SCHABELMAN-2010",
+    "citation_vancouver": "Schabelman E, Witting M. The relationship of radiocontrast, iodine, and seafood allergies: a medical myth exposed. J Emerg Med. 2010;39(5):701-7.",
+    "doi": "10.1016/j.jemermed.2009.10.014",
+    "pmid": "20045605",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "LOWKV-2011",
+    "citation_vancouver": "Nakaura T, Awai K, Maruyama N, Takata N, Yoshinaka I, Harada K, et al. Abdominal dynamic CT in patients with renal dysfunction: contrast agent dose reduction with low tube voltage and high tube current-time product settings at 256-detector row CT. Radiology. 2011;261(2):467-76.",
+    "doi": "10.1148/radiol.11110021",
+    "pmid": "21852567",
+    "note": "Abdominal CT, not cerebral",
+    "verified": true
+  },
+  {
+    "key": "LOWKV-2017",
+    "citation_vancouver": "Taguchi N, Oda S, Utsunomiya D, Funama Y, Nakaura T, Imuta M, et al. Using 80 kVp on a 320-row scanner for hepatic multiphasic CT reduces the contrast dose by 50 % in patients at risk for contrast-induced nephropathy. Eur Radiol. 2017;27(2):812-20.",
+    "doi": "10.1007/s00330-016-4435-y",
+    "pmid": "27240454",
+    "note": "Hepatic CT, not cerebral; published online 2016",
+    "verified": true
+  },
+  {
+    "key": "CONTRAST-RISK-2022",
+    "citation_vancouver": "James MT, Har BJ, Tyrrell BD, Faris PD, Tan Z, Spertus JA, et al. Effect of clinical decision support with audit and feedback on prevention of acute kidney injury in patients undergoing coronary angiography: a randomized clinical trial. JAMA. 2022;328(9):839-49.",
+    "doi": "10.1001/jama.2022.13382",
+    "pmid": "36066520",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "KR-EALERT-2023",
+    "citation_vancouver": "Park S, Yi J, Lee YJ, Kwon EJ, Yun G, Jeong JC, et al. Electronic alert outpatient protocol improves the quality of care for the risk of postcontrast acute kidney injury following computed tomography. Kidney Res Clin Pract. 2023;42(5):606-16.",
+    "doi": "10.23876/j.krcp.22.148",
+    "pmid": "37813523",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "YUAN-EHR-LIMIT",
+    "citation_vancouver": "Yuan N, Zhang J, Khaki R, Leong D, Bhoopalam C, Tabak SW, et al. Implementation of an electronic health records-based safe contrast limit for preventing contrast-associated acute kidney injury after percutaneous coronary intervention. Circ Cardiovasc Qual Outcomes. 2023;16(1):e009235.",
+    "doi": "10.1161/CIRCOUTCOMES.122.009235",
+    "pmid": "36475471",
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "AHA-AIS-2026",
+    "citation_vancouver": "AHA/ASA Guideline for the Early Management of Patients With Acute Ischemic Stroke (2026).",
+    "doi": null,
+    "pmid": null,
+    "note": "Exact wording, class and level of evidence on creatinine before CTA/CTP not verified",
+    "verified": false
+  },
+  {
+    "key": "DKHIL-2026",
+    "citation_vancouver": "Dr DKHIL. Consignes de l'enseignant : voies d'administration (IV/IA) et protocoles TSA/CTP. Communication écrite, 2026.",
+    "doi": null,
+    "pmid": null,
+    "note": "Course instruction (Tier 2)",
+    "verified": true
+  },
+  {
+    "key": "NEURO-FICHES",
+    "citation_vancouver": "Fiches protocoles neuroradiologie 17–21 (scanner cérébral). Neurologie-33-44.pdf, p. 273-80.",
+    "doi": null,
+    "pmid": null,
+    "note": "PDF in repository",
+    "verified": true
+  },
+  {
+    "key": "LOI-2004-63",
+    "citation_vancouver": "Loi organique n° 2004-63 du 27 juillet 2004 portant sur la protection des données à caractère personnel (Tunisie).",
+    "doi": null,
+    "pmid": null,
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "DECRET-93-1155",
+    "citation_vancouver": "Décret n° 93-1155 du 17 mai 1993 portant code de déontologie médicale (Tunisie).",
+    "doi": null,
+    "pmid": null,
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "LOI-2000-83",
+    "citation_vancouver": "Loi n° 2000-83 du 9 août 2000 relative aux échanges et au commerce électroniques (Tunisie).",
+    "doi": null,
+    "pmid": null,
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "CNPV-LOI-84-84",
+    "citation_vancouver": "Centre National Chalbi Belkahia de Pharmacovigilance (Tunisie) ; loi n° 84-84.",
+    "doi": null,
+    "pmid": null,
+    "note": "Law number taken from project documents; not checked",
+    "verified": false
+  },
+  {
+    "key": "PCT-ANMPS",
+    "citation_vancouver": "Pharmacie Centrale de Tunisie / Agence nationale du médicament et des produits de santé (ANMPS) : enregistrement et traçabilité des lots.",
+    "doi": null,
+    "pmid": null,
+    "note": "",
+    "verified": true
+  },
+  {
+    "key": "PROJET",
+    "citation_vancouver": "Choix d'ingénierie du projet (paramètre non fixé par une recommandation ; à valider localement).",
+    "doi": null,
+    "pmid": null,
+    "note": "Engineering choice, not a clinical source",
+    "verified": true
+  }
+]

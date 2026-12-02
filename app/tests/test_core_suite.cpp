@@ -247,10 +247,11 @@ TEST(ClinicalMathTests, LoadAllSixProtocolsFromJson) {
 // 2. RulesEngineTests (35 canonical rules from rules.json)
 // ============================================================================
 
-TEST(RulesEngineTests, LoadsAll35RulesFromJson) {
+TEST(RulesEngineTests, LoadsAll44RulesFromJsonAndEmbeddedDefaults) {
     RulesEngine engine;
     ASSERT_TRUE(engine.load_from_json(data_file("rules.json")));
-    EXPECT_EQ(engine.rule_definitions().size(), 35u);
+    EXPECT_EQ(engine.rule_definitions().size(), 44u);
+    EXPECT_EQ(RulesEngine{}.rule_definitions().size(), 44u); // embedded copy of rules.json
 }
 
 TEST(RulesEngineTests, Scenario1_NormalSlide4PatientCtpValidatesByDoctor) {
@@ -279,19 +280,25 @@ TEST(RulesEngineTests, Scenario2_AcuteStrokeCtpVitalEmergency) {
     ex.patient.dossier.bilan_renal.edfg_absolu.reset();
     ex.patient.dossier.bilan_renal.date_dosage_iso.clear();
 
+    // Code AVC fast path (D2): no known renal disease -> Information only, nothing to acknowledge.
     auto evals = engine.evaluate(ex, kTodayIso);
     EXPECT_TRUE(has_rule(evals, "R-TUN-02"));
-    EXPECT_TRUE(has_rule(evals, "R-REN-09"));
+    EXPECT_TRUE(has_rule(evals, "R-REN-11"));
+    EXPECT_TRUE(has_rule(evals, "R-REN-14"));
+    EXPECT_FALSE(has_rule(evals, "R-REN-09"));
     EXPECT_FALSE(has_rule(evals, "R-REN-03"));
     EXPECT_FALSE(has_rule(evals, "R-TUN-01"));
-    EXPECT_FALSE(RulesEngine::can_validate(ex, evals));
+    EXPECT_TRUE(RulesEngine::can_validate(ex, evals));
+
+    // Known renal disease keeps the benefit/risk warning (never Bloquante).
+    Examen known = ex;
+    known.patient.dossier.pathologie_renale_connue = true;
+    auto known_evals = engine.evaluate(known, kTodayIso);
+    EXPECT_TRUE(has_rule(known_evals, "R-REN-09"));
+    EXPECT_FALSE(has_rule(known_evals, "R-REN-11"));
+    EXPECT_FALSE(RulesEngine::can_validate(known, known_evals));
 
     const Utilisateur doc = make_doctor();
-    acknowledge_all_warnings(evals, doc.id, "AVC aigu - fenêtre thérapeutique urgente");
-    ex.evaluations = evals;
-    evals = engine.evaluate(ex, kTodayIso);
-    EXPECT_FALSE(has_rule(evals, "R-TUN-03"));
-    EXPECT_TRUE(RulesEngine::can_validate(ex, evals));
     EXPECT_TRUE(RulesEngine::validate_examen(ex, evals, doc, kNowTimestampIso));
     EXPECT_EQ(ex.statut, StatutExamen::VALIDE);
 }

@@ -65,6 +65,20 @@ struct BilanRenal {
     bool contexte_aigu_ou_hospitalise = false;
 };
 
+/// One dated serum creatinine result (history used for KDIGO detection).
+struct MesureCreatinine {
+    std::string date_heure_iso; // YYYY-MM-DDTHH:MM (or YYYY-MM-DD)
+    double creatinine_umol_l = 0.0;
+};
+
+/// A previous iodinated injection, used for the 72 h cumulative iodine ledger.
+struct InjectionAnterieure {
+    std::string libelle;          // e.g. "Angioscanner TSA"
+    double heures_avant = 0.0;    // hours before the planned exam
+    double volume_ml = 0.0;
+    double concentration_mg_i_ml = 350.0;
+};
+
 struct Allergie {
     std::string id;
     bool hypersensibilite_iode_documentee = false;
@@ -75,6 +89,7 @@ struct Allergie {
     std::string reaction_description;
     std::vector<std::string> skin_negative_ids;
     std::vector<std::string> skin_positive_ids;
+    bool allergie_fruits_de_mer_ou_iode = false; // "allergie à l'iode" / seafood: not an ICM allergy
 };
 
 struct DossierMedical {
@@ -96,6 +111,10 @@ struct DossierMedical {
     bool iec_ara2 = false;
     bool diuretiques = false;
     std::optional<double> heures_depuis_derniere_injection_iodee;
+    bool reanimation = false;  // ICU patient (ESUR 2018 threshold 45, Information only)
+    bool grossesse = false;
+    std::vector<MesureCreatinine> historique_creatinine;
+    std::vector<InjectionAnterieure> injections_72h;
     BilanRenal bilan_renal;
     Allergie allergie;
 };
@@ -165,6 +184,13 @@ struct RegleClinique {
     OverridablePolicy overridable = OverridablePolicy::NA;
     std::string source;
     std::string message_fr;
+    // Provenance (R8)
+    std::string source_key;     // key in data/references.json
+    std::string section;
+    std::string evidence_level; // as given by the guideline, empty if none
+    std::string rationale_fr;
+    std::string version;
+    std::string last_reviewed;  // YYYY-MM-DD
 };
 
 struct EvaluationRegle {
@@ -176,6 +202,8 @@ struct EvaluationRegle {
     std::string cds_indicator; // "info", "warning", "critical"
     std::string source;
     std::string message_fr;
+    std::string source_key;
+    std::string version;
     bool acquittee = false;
     std::string motif_acquittement;
     bool derogation = false;
@@ -202,6 +230,15 @@ struct Injection {
     std::optional<ines::ai::TwinSurveillanceReport> twin_report;
 };
 
+/// Post-contrast creatinine follow-up (R6).
+struct SuiviRenal {
+    bool programme = false;
+    std::string echeance_iso; // due date of the control creatinine
+    std::optional<double> creatinine_controle_umol_l;
+    double heures_apres_injection = 0.0;
+    std::string date_controle_iso;
+};
+
 struct Examen {
     std::string id;
     std::string date_prevue_iso;
@@ -218,6 +255,8 @@ struct Examen {
     std::vector<EvaluationRegle> evaluations;
     std::optional<Injection> injection;
     std::string signature_sha256;
+    SuiviRenal suivi;
+    bool conseil_bas_kv_accepte = false; // low-kV advice discussed and accepted (R7)
 };
 
 struct AuditLog {

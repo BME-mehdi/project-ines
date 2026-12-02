@@ -135,4 +135,8 @@ private:
     bool table_is_empty(const char* table_name) const;
 };
 
+/// Exam snapshot (de)serialisation, as stored in SQLite. Also used by the vignette runner and capture mode.
+std::string examen_to_json(const ines::domain::Examen& ex);
+std::optional<ines::domain::Examen> examen_from_json(const std::string& json);
+
 } // namespace ines::storage

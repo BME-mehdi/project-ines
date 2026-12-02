@@ -6,7 +6,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "Loi 2004-63 Art. 28, 62(4°) / Décret 93-1155",
-    "message_fr": "Consentement clinique éclairé (Décret 93-1155) / consentement tuteur légal si mineur (Loi 2004-63 Art. 28) non cochés. Si patient incapable de consentir en situation urgente de soin (Loi 2004-63 Art. 62(4°)), documenter le motif clinique avant validation."
+    "message_fr": "Consentement clinique éclairé (Décret 93-1155) / consentement tuteur légal si mineur (Loi 2004-63 Art. 28) non cochés. Si patient incapable de consentir en situation urgente de soin (Loi 2004-63 Art. 62(4°)), documenter le motif clinique avant validation.",
+    "source_key": "LOI-2004-63",
+    "section": "Art. 28, 62(4°) ; Décret 93-1155",
+    "evidence_level": "",
+    "rationale_fr": "Le consentement (ou celui du tuteur) est requis hors urgence ; en urgence, la base thérapeutique s'applique.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-TUN-02",
@@ -15,7 +21,13 @@
     "niveau": "INFORMATION",
     "overridable": "NA",
     "source": "Loi 2004-63 / CIRTACI",
-    "message_fr": "Dérogation d'urgence vitale activée (ex. AVC aigu / sauvetage de vie) — base thérapeutique (Loi 2004-63 Art. 62(4°)) et traçabilité renforcée appliquées."
+    "message_fr": "Dérogation d'urgence vitale activée (ex. AVC aigu / sauvetage de vie) — base thérapeutique (Loi 2004-63 Art. 62(4°)) et traçabilité renforcée appliquées.",
+    "source_key": "LOI-2004-63",
+    "section": "Art. 62(4°)",
+    "evidence_level": "",
+    "rationale_fr": "En urgence vitale, le traitement des données repose sur la finalité de soins ; tracé.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-TUN-03",
@@ -24,7 +36,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "NO",
     "source": "Décret 93-1155",
-    "message_fr": "Identité du médecin prescripteur/radiologue et justification écrite obligatoires pour toute dérogation ou acquittement d'alerte."
+    "message_fr": "Identité du médecin prescripteur/radiologue et justification écrite obligatoires pour toute dérogation ou acquittement d'alerte.",
+    "source_key": "DECRET-93-1155",
+    "section": "Responsabilité du médecin",
+    "evidence_level": "",
+    "rationale_fr": "Toute dérogation doit porter l'identité du médecin et une justification écrite.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-DAT-01",
@@ -33,7 +51,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "NO",
     "source": "Deck Slide 2 / CIRTACI",
-    "message_fr": "Base patient/examen incomplète : renseigner les champs obligatoires (y compris taille si < 18 ans ou IA 1er passage, date de créatinine, produit et calibre cathéter)."
+    "message_fr": "Base patient/examen incomplète : renseigner les champs obligatoires (y compris taille si < 18 ans ou IA 1er passage, date de créatinine, produit et calibre cathéter).",
+    "source_key": "PROJET",
+    "section": "Complétude des données",
+    "evidence_level": "",
+    "rationale_fr": "Les calculs (DFGe, dose, débit) exigent ces champs ; la créatinine n'est PAS obligatoire (voie rapide AVC).",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-ALL-01",
@@ -42,7 +66,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "VITAL_EMERGENCY_ONLY",
     "source": "CIRTACI Allergie / Lerondeau",
-    "message_fr": "Hypersensibilité immédiate documentée à cette molécule / test cutané positif : injection contre-indiquée. Choisir une alternative validée (cluster distinct / IRM sans iode). (La prémédication ne remplace pas l'éviction.)"
+    "message_fr": "Hypersensibilité immédiate documentée à cette molécule / test cutané positif : injection contre-indiquée. Choisir une alternative validée (cluster distinct / IRM sans iode). (La prémédication ne remplace pas l'éviction.)",
+    "source_key": "CIRTACI-ALLERGIE",
+    "section": "Hypersensibilité immédiate",
+    "evidence_level": "",
+    "rationale_fr": "Même molécule ou test cutané positif : la prémédication ne lève pas le risque.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-ALL-02",
@@ -51,7 +81,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI Allergie / Lerondeau",
-    "message_fr": "Antécédent de réaction à un autre PCI (Grade 1–4 / EAACI) : privilégier changement de cluster (Group A <-> Group B iobitridol), vérifier le bilan allergologique cutané et assurer une surveillance stricte de 30 min avec chariot d'urgence."
+    "message_fr": "Antécédent de réaction à un autre PCI (Grade 1–4 / EAACI) : privilégier changement de cluster (Group A <-> Group B iobitridol), vérifier le bilan allergologique cutané et assurer une surveillance stricte de 30 min avec chariot d'urgence.",
+    "source_key": "LERONDEAU-2016",
+    "section": "Réactivité croisée",
+    "evidence_level": "",
+    "rationale_fr": "Une autre molécule reste possible mais avec surveillance et bilan allergologique.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PRO-01",
@@ -60,7 +96,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "NO",
     "source": "CIRTACI V2.4",
-    "message_fr": "Produit de haute osmolalité interdit : utiliser uniquement un PCI de basse osmolalité ou iso-osmolaire (ATC V08AB)."
+    "message_fr": "Produit de haute osmolalité interdit : utiliser uniquement un PCI de basse osmolalité ou iso-osmolaire (ATC V08AB).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§III, §VII.3",
+    "evidence_level": "",
+    "rationale_fr": "Les produits de haute osmolalité sont un facteur de risque et ne sont plus utilisés.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PRO-02",
@@ -69,7 +111,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "NO",
     "source": "Dr DKHIL & Fiches 17–21",
-    "message_fr": "Concentration insuffisante (< 350 mg I/mL) pour le protocole cérébral sélectionné."
+    "message_fr": "Concentration insuffisante (< 350 mg I/mL) pour le protocole cérébral sélectionné.",
+    "source_key": "DKHIL-2026",
+    "section": "Protocoles CTP/TSA ; Fiches 17–21",
+    "evidence_level": "",
+    "rationale_fr": "Concentration ≥ 350 mg I/mL exigée pour les protocoles cérébraux.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PRO-03",
@@ -78,7 +126,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "NO",
     "source": "PCT / ANMPS",
-    "message_fr": "Flacon périmé : remplacer par un lot valide avant validation."
+    "message_fr": "Flacon périmé : remplacer par un lot valide avant validation.",
+    "source_key": "PCT-ANMPS",
+    "section": "Traçabilité des lots",
+    "evidence_level": "",
+    "rationale_fr": "Un lot périmé ne doit pas être injecté.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PAR-01",
@@ -87,7 +141,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "VITAL_EMERGENCY_ONLY",
     "source": "Dr DKHIL & Fiches 17–21",
-    "message_fr": "Débit d'injection hors bornes du protocole adulte (CTP : 5–10 ; TSA/CTA : 3–4 ; Brain CT : 2–3 ; Mort encéphalique : 3,0 mL/s)."
+    "message_fr": "Débit d'injection hors bornes du protocole adulte (CTP : 5–10 ; TSA/CTA : 3–4 ; Brain CT : 2–3 ; Mort encéphalique : 3,0 mL/s).",
+    "source_key": "DKHIL-2026",
+    "section": "Débits CTP 5–10 / TSA 3–4 mL/s ; Fiches 17–21",
+    "evidence_level": "",
+    "rationale_fr": "Débit hors des bornes du protocole sélectionné.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PAR-02",
@@ -96,7 +156,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "VITAL_EMERGENCY_ONLY",
     "source": "Dr DKHIL & Fiches 17–20",
-    "message_fr": "Volume de PDC hors bornes de sécurité du protocole adulte (CTP : 35–50 ; TSA/CTA : 60–80 ; Brain CT : 50–80 mL)."
+    "message_fr": "Volume de PDC hors bornes de sécurité du protocole adulte (CTP : 35–50 ; TSA/CTA : 60–80 ; Brain CT : 50–80 mL).",
+    "source_key": "DKHIL-2026",
+    "section": "Volumes CTP 35–50 / TSA 60–80 mL ; Fiches 17–20",
+    "evidence_level": "",
+    "rationale_fr": "Volume hors des bornes du protocole sélectionné (adulte).",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PAR-03",
@@ -105,7 +171,13 @@
     "niveau": "INFORMATION",
     "overridable": "NA",
     "source": "CIRTACI ALADA / Dr DKHIL",
-    "message_fr": "Si adulte : volume réduit cohérent avec ALADA. Si pédiatrique (< 18 ans) : vérifier l'adaptation pondérale du volume et du débit par le radiologue."
+    "message_fr": "Si adulte : volume réduit cohérent avec ALADA. Si pédiatrique (< 18 ans) : vérifier l'adaptation pondérale du volume et du débit par le radiologue.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.3 (ALADA)",
+    "evidence_level": "",
+    "rationale_fr": "Plus petite dose permettant un examen de qualité diagnostique.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PAR-04",
@@ -114,7 +186,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "NO",
     "source": "Neuro Fiches 17–20",
-    "message_fr": "Calibre de cathéter insuffisant pour ce débit (risque d'extravasation / surpression). Fiche 20 : 16 G en CTP (> 5 mL/s) ; Fiches 18–19 : 18 G en CTA ; Fiche 17 : 20 G."
+    "message_fr": "Calibre de cathéter insuffisant pour ce débit (risque d'extravasation / surpression). Fiche 20 : 16 G en CTP (> 5 mL/s) ; Fiches 18–19 : 18 G en CTA ; Fiche 17 : 20 G.",
+    "source_key": "NEURO-FICHES",
+    "section": "Fiches 17–20 (calibre)",
+    "evidence_level": "",
+    "rationale_fr": "Un cathéter trop fin ne supporte pas le débit requis.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PAR-05",
@@ -123,7 +201,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "Neuro Fiches 18–20",
-    "message_fr": "Calibre inférieur à la recommandation optimale (16 G en CTP / 18 G en TSA-CTA). Confirmer veine antécubitale perméable et limite de pression de l'injecteur."
+    "message_fr": "Calibre inférieur à la recommandation optimale (16 G en CTP / 18 G en TSA-CTA). Confirmer veine antécubitale perméable et limite de pression de l'injecteur.",
+    "source_key": "NEURO-FICHES",
+    "section": "Fiches 18–20 (calibre)",
+    "evidence_level": "",
+    "rationale_fr": "Calibre inférieur à la recommandation optimale.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PAR-06",
@@ -132,7 +216,13 @@
     "niveau": "BLOQUANTE",
     "overridable": "NO",
     "source": "Neuro Fiche 21 (SFNR)",
-    "message_fr": "Critères SFNR de mort encéphalique non remplis (PAM > 65, diurèse > 100 mL/h, PVC 6–8, délai >= 6 h, injecteur automatique, 2 mL/kg)."
+    "message_fr": "Critères SFNR de mort encéphalique non remplis (PAM > 65, diurèse > 100 mL/h, PVC 6–8, délai >= 6 h, injecteur automatique, 2 mL/kg).",
+    "source_key": "NEURO-FICHES",
+    "section": "Fiche 21 (SFNR)",
+    "evidence_level": "",
+    "rationale_fr": "Critères hémodynamiques et de dose de l'angioscanner de mort encéphalique.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-PAR-07",
@@ -141,7 +231,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "Pratique standard (C6)",
-    "message_fr": "Volume du relais sérum physiologique inhabituel (20–50 mL recommandés si activé sur injecteur double-corps)."
+    "message_fr": "Volume du relais sérum physiologique inhabituel (20–50 mL recommandés si activé sur injecteur double-corps).",
+    "source_key": "PROJET",
+    "section": "Relais sérum physiologique (C6)",
+    "evidence_level": "",
+    "rationale_fr": "Plage 20–50 mL : choix d'ingénierie, à confirmer par Dr DKHIL.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-01",
@@ -150,7 +246,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §VI.1",
-    "message_fr": "Dépistage de créatininémie / DFG requis avant injection (terrain à risque : HTA, diabète, néphropathie)."
+    "message_fr": "Dépistage de créatininémie / DFG requis avant injection (terrain à risque : HTA, diabète, néphropathie).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VI.1",
+    "evidence_level": "",
+    "rationale_fr": "Dépistage : pathologie rénale connue ou associée, HTA, diabète. Ce sont des questions de dépistage, pas des facteurs de risque indépendants.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-02",
@@ -159,7 +261,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §VI.2",
-    "message_fr": "Dosage de créatinine périmé (> 7 jours si hospitalisé/aigu, > 3 mois sinon). Recontrôler avant injection hors urgence."
+    "message_fr": "Dosage de créatinine périmé (> 7 jours si hospitalisé/aigu, > 3 mois sinon). Recontrôler avant injection hors urgence.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VI (validité)",
+    "evidence_level": "",
+    "rationale_fr": "Valide 3 mois si stable, 7 jours si hospitalisé ou pathologie aiguë.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-03",
@@ -168,7 +276,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §IV, §VII",
-    "message_fr": "Risque d'IRA-PC (DFG < 30 ou IRA suspectée). Pas de contre-indication formelle : valider bénéfice/risque, vérifier alternatives, et prescrire hydratation IV 7–15 mL/kg (NaCl 0,9 % ou NaHCO3 1,4 %)."
+    "message_fr": "Risque d'IRA-PC (DFG < 30 ou IRA suspectée). Pas de contre-indication formelle : valider bénéfice/risque, vérifier alternatives, et prescrire hydratation IV 7–15 mL/kg (NaCl 0,9 % ou NaHCO3 1,4 %).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§IV, §VII",
+    "evidence_level": "",
+    "rationale_fr": "Seuil de risque IV / IA 2e passage : DFGe < 30 ; pas de contre-indication formelle.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-04",
@@ -177,7 +291,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §IV, §VII.3",
-    "message_fr": "Risque en voie artérielle 1er passage (DFG < 45, IRA, ou dépassement dose ESUR g I / DFG abs < 1,1 ou vol / DFG rel < 3 à 350 mg I/mL). Hydratation IV 7–15 mL/kg et réduction de dose requises."
+    "message_fr": "Risque en voie artérielle 1er passage (DFG < 45, IRA, ou dépassement dose ESUR g I / DFG abs < 1,1 ou vol / DFG rel < 3 à 350 mg I/mL). Hydratation IV 7–15 mL/kg et réduction de dose requises.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§IV, §VII.3",
+    "evidence_level": "",
+    "rationale_fr": "Seuil IA 1er passage : DFGe < 45 ; ratios de dose ESUR.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-05",
@@ -186,7 +306,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §VII.1",
-    "message_fr": "Risque de surcharge hydrosodée (IC, DFG < 15) : adapter le protocole d'hydratation IV (7–15 mL/kg) à l'état hémodynamique. (Hydratation orale non recommandée.)"
+    "message_fr": "Risque de surcharge hydrosodée (IC, DFG < 15) : adapter le protocole d'hydratation IV (7–15 mL/kg) à l'état hémodynamique. (Hydratation orale non recommandée.)",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.1",
+    "evidence_level": "",
+    "rationale_fr": "Hydratation à adapter si insuffisance cardiaque, DFGe < 15 ou risque de surcharge.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-06",
@@ -195,7 +321,13 @@
     "niveau": "INFORMATION",
     "overridable": "NA",
     "source": "CIRTACI V2.4 §VII.2",
-    "message_fr": "Myélome sans insuffisance rénale : pas de sur-risque d'IRA-PC ni d'hydratation systématique ; corriger une éventuelle hypercalcémie."
+    "message_fr": "Myélome sans insuffisance rénale : pas de sur-risque d'IRA-PC ni d'hydratation systématique ; corriger une éventuelle hypercalcémie.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.2",
+    "evidence_level": "",
+    "rationale_fr": "Myélome sans insuffisance rénale : pas à risque.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-07",
@@ -204,7 +336,13 @@
     "niveau": "INFORMATION",
     "overridable": "NA",
     "source": "CIRTACI V2.4 §VII.7",
-    "message_fr": "Hémodialyse : pas de contre-indication au PCI ; ni hydratation IV systématique ni séance supplémentaire requise."
+    "message_fr": "Hémodialyse : pas de contre-indication au PCI ; ni hydratation IV systématique ni séance supplémentaire requise.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.7",
+    "evidence_level": "",
+    "rationale_fr": "Hémodialyse : pas de contre-indication, pas de séance supplémentaire.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-08",
@@ -213,16 +351,28 @@
     "niveau": "INFORMATION",
     "overridable": "NA",
     "source": "CIRTACI V2.4 §VII.7",
-    "message_fr": "Dialyse péritonéale avec diurèse résiduelle : envisager hydratation IV pour préserver la fonction résiduelle (avis néphrologique)."
+    "message_fr": "Dialyse péritonéale avec diurèse résiduelle : envisager hydratation IV pour préserver la fonction résiduelle (avis néphrologique).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.7",
+    "evidence_level": "",
+    "rationale_fr": "Dialyse péritonéale avec diurèse : hydratation IV possible (néphrologue).",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-09",
     "domaine": "Emergency Unknown eGFR",
-    "description": "Trigger: is_vital_emergency && creatinine == null — Urgence vitale sans créatininémie disponible.",
+    "description": "Trigger: is_vital_emergency && creatinine == null && (known_renal_disease || aki) — Urgence vitale sans créatininémie chez un patient avec pathologie rénale connue.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §VI.2",
-    "message_fr": "Urgence vitale sans créatininémie disponible : ne pas retarder l'imagerie (ex. AVC) ; réaliser un dosage post-examen, prévoir hydratation si DFG < 30 découvert et suspendre la metformine 48 h le cas échéant."
+    "message_fr": "Urgence vitale sans créatininémie chez un patient avec pathologie rénale connue ou IRA : ne pas retarder l'imagerie si l'urgence l'exige ; évaluer le bénéfice/risque, doser la créatinine dès que possible, prévoir une hydratation après l'examen si insuffisance rénale avancée.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VI.2",
+    "evidence_level": "",
+    "rationale_fr": "Urgence avec pathologie rénale connue et sans créatinine : évaluer bénéfice/risque, hydratation après l'examen si IR avancée.",
+    "version": "2.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-REN-10",
@@ -231,16 +381,28 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §III",
-    "message_fr": "Déshydratation marquée (facteur de risque indépendant d'IRA-PC) : corriger la volémie par hydratation parentérale adaptée avant/pendant l'examen."
+    "message_fr": "Déshydratation marquée (facteur de risque indépendant d'IRA-PC) : corriger la volémie par hydratation parentérale adaptée avant/pendant l'examen.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§III",
+    "evidence_level": "",
+    "rationale_fr": "La déshydratation marquée est un facteur de risque.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-DEL-01",
     "domaine": "Inter-Injection Delay",
-    "description": "Trigger: hours_since_last_icm != null && ((egfr >= 30 without dialysis && hours < 4) || ((egfr < 30 || dialysis) && hours < 48)) — Délai minimal entre deux injections iodées non respecté.",
+    "description": "Trigger: hours_since_last_icm != null && (((egfr >= 30 || egfr == null) && no dialysis && hours < 4) || ((egfr < 30 || dialysis) && hours < 48)) — Délai minimal entre deux injections iodées non respecté.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §VII.5",
-    "message_fr": "Délai minimal entre deux injections iodées non respecté (4 h si DFG >= 30 ; 48 h si DFG < 30 ou dialyse). Confirmer si protocole neurovasculaire séquentiel urgent (TSA + CTP)."
+    "message_fr": "Délai minimal entre deux injections iodées non respecté (4 h si DFG >= 30 ; 48 h si DFG < 30 ou dialyse). Confirmer si protocole neurovasculaire séquentiel urgent (TSA + CTP).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.5",
+    "evidence_level": "",
+    "rationale_fr": "4 h si DFGe > 30 ; 48 h si DFGe < 30 ou dialyse. DFGe inconnu : le minimum de 4 h s'applique.",
+    "version": "2.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-MED-01",
@@ -249,7 +411,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §VII.6",
-    "message_fr": "Arrêt de la metformine le jour de l'examen pendant 48 heures (contrôle de la fonction rénale avant reprise)."
+    "message_fr": "Arrêt de la metformine le jour de l'examen pendant 48 heures (contrôle de la fonction rénale avant reprise).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.6",
+    "evidence_level": "",
+    "rationale_fr": "Arrêt 48 h seulement si IA 1er passage, DFGe < 30 (IV/IA 2e passage) ou IRA.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-MED-02",
@@ -258,7 +426,13 @@
     "niveau": "INFORMATION",
     "overridable": "NA",
     "source": "CIRTACI V2.4 §VII.6",
-    "message_fr": "Metformine : ne pas interrompre avant scanner injecté (DFG >= 30 sans IRA)."
+    "message_fr": "Metformine : ne pas interrompre avant scanner injecté (DFG >= 30 sans IRA).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.6",
+    "evidence_level": "",
+    "rationale_fr": "DFGe > 30 en IV : ne pas arrêter la metformine.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-MED-03",
@@ -267,7 +441,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §VII.6",
-    "message_fr": "AINS contre-indiqués en MRC stade IV/V (DFG < 30) ; suspension recommandée selon bénéfice/risque."
+    "message_fr": "AINS contre-indiqués en MRC stade IV/V (DFG < 30) ; suspension recommandée selon bénéfice/risque.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.6",
+    "evidence_level": "",
+    "rationale_fr": "AINS contre-indiqués en IRC IV–V. Extension projet : déclenché aussi en cas d'IRA.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-MED-04",
@@ -276,7 +456,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CIRTACI V2.4 §VII.6",
-    "message_fr": "IEC / ARA2 en contexte d'hypovolémie / déshydratation : évaluer suspension temporaire et corriger la volémie. (Pas d'arrêt systématique si normovolémique.)"
+    "message_fr": "IEC / ARA2 en contexte d'hypovolémie / déshydratation : évaluer suspension temporaire et corriger la volémie. (Pas d'arrêt systématique si normovolémique.)",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.6",
+    "evidence_level": "",
+    "rationale_fr": "IEC/ARA2 : pas d'arrêt sauf hypovolémie.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-MED-05",
@@ -285,7 +471,13 @@
     "niveau": "INFORMATION",
     "overridable": "NA",
     "source": "CIRTACI V2.4 §VII.6",
-    "message_fr": "Diurétiques : décision individualisée selon risque d'IRA-PC vs. surcharge hydrosodée."
+    "message_fr": "Diurétiques : décision individualisée selon risque d'IRA-PC vs. surcharge hydrosodée.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VII.6",
+    "evidence_level": "",
+    "rationale_fr": "Diurétiques : décision individualisée. Le déclencheur (DFGe < 30 ou hypovolémie) est un choix projet.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-TRA-01",
@@ -294,7 +486,13 @@
     "niveau": "INFORMATION",
     "overridable": "NA",
     "source": "CIRTACI Allergie",
-    "message_fr": "Surveillance clinique obligatoire 30 min post-injection (chariot d'urgence disponible)."
+    "message_fr": "Surveillance clinique obligatoire 30 min post-injection (chariot d'urgence disponible).",
+    "source_key": "CIRTACI-ALLERGIE",
+    "section": "Surveillance post-injection",
+    "evidence_level": "",
+    "rationale_fr": "Surveillance 30 min avec chariot d'urgence.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-TRA-02",
@@ -303,7 +501,13 @@
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
     "source": "CNPV (Loi 84-84)",
-    "message_fr": "Incident ou réaction indésirable signalé : génération obligatoire de la fiche de pharmacovigilance CNPV (AdverseEvent FHIR + notification électronique/postale)."
+    "message_fr": "Incident ou réaction indésirable signalé : génération obligatoire de la fiche de pharmacovigilance CNPV (AdverseEvent FHIR + notification électronique/postale).",
+    "source_key": "CNPV-LOI-84-84",
+    "section": "Pharmacovigilance",
+    "evidence_level": "",
+    "rationale_fr": "Tout effet indésirable doit être déclaré au CNPV.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   },
   {
     "code": "R-TRA-03",
@@ -312,6 +516,147 @@
     "niveau": "BLOQUANTE",
     "overridable": "NO",
     "source": "PCT / ANMPS / Loi 2000-83",
-    "message_fr": "Numéro de lot (Medication.batch.lotNumber) et volume réellement injecté obligatoires pour clôturer et signer le rapport de traçabilité."
+    "message_fr": "Numéro de lot (Medication.batch.lotNumber) et volume réellement injecté obligatoires pour clôturer et signer le rapport de traçabilité.",
+    "source_key": "PCT-ANMPS",
+    "section": "Traçabilité ; Loi 2000-83",
+    "evidence_level": "",
+    "rationale_fr": "Lot et volume réel obligatoires pour signer le rapport.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-REN-11",
+    "domaine": "Renal / Code AVC",
+    "description": "Trigger: is_vital_emergency && creatinine == null && !known_renal_disease && !aki — Voie rapide Code AVC : créatinine en attente.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI V2.4 §VI.2",
+    "message_fr": "Code AVC sans pathologie rénale connue : ne pas retarder l'angioscanner/la perfusion pour la créatinine. Créatinine en attente — dosage dès que possible et contrôle post-examen programmé.",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§VI.2",
+    "evidence_level": "",
+    "rationale_fr": "L'examen est réalisé après la créatinine seulement si l'état clinique le permet ; sinon hydratation après l'examen si IR avancée.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-REN-12",
+    "domaine": "Renal / IRA en cours",
+    "description": "Trigger: creatinine history meets KDIGO (rise >= 26.5 umol/L within 48 h or >= 1.5x baseline within 7 days) — IRA en cours détectée.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "KDIGO 2012 / CIRTACI V2.4 §III",
+    "message_fr": "IRA en cours détectée sur l'historique de créatinine (critères KDIGO). DFGe NON FIABLE — créatinine non stable. Facteur de risque majeur d'IRA-PC : réévaluer l'indication, hydratation, arrêt de la metformine.",
+    "source_key": "KDIGO-AKI-2012",
+    "section": "Définition et stades",
+    "evidence_level": "",
+    "rationale_fr": "Les équations de DFGe supposent un état stable ; une IRA en cours est un facteur de risque CIRTACI.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-REN-13",
+    "domaine": "Renal / Réanimation",
+    "description": "Trigger: icu && route in [IV, IA_2ND_PASS] && 30 <= egfr < 45 — Patient de réanimation avec DFGe 30–44.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "ESUR 2018 Part 1",
+    "message_fr": "Réanimation avec DFGe 30–44 : l'ESUR 2018 recommande des mesures préventives sous 45 en réanimation (niveau de preuve C). Non repris par la fiche CIRTACI V2.4 : décision du clinicien.",
+    "source_key": "ESUR-PCAKI-1",
+    "section": "Recommandations (seuils de risque)",
+    "evidence_level": "C",
+    "rationale_fr": "Divergence documentée entre deux sources de niveau 1 ; affichée en information.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-REN-14",
+    "domaine": "Renal / Suivi",
+    "description": "Trigger: at-risk patient (hydration indicated, AKI, dehydration, ICU eGFR < 45) or emergency without creatinine — Créatinine de contrôle à 48–72 h.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI V2.4 §II, §VI.2",
+    "message_fr": "Programmer une créatinine de contrôle 48–72 h après l'injection (patient à risque ou créatinine pré-examen indisponible).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§II (définition 48–72 h), §VI.2",
+    "evidence_level": "",
+    "rationale_fr": "L'IRA-PC se définit sur la créatinine 48–72 h après l'injection.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-REN-15",
+    "domaine": "Renal / IRA-PC",
+    "description": "Trigger: follow-up creatinine vs pre-exam baseline: rise >= 26.5 umol/L or >= 1.5x within 48–72 h — IRA associée au produit de contraste.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §II / ACR–NKF 2020",
+    "message_fr": "IRA associée au produit de contraste (CA-AKI) — causalité non établie. Informer le médecin référent ; envisager une déclaration CNPV si effet indésirable retenu.",
+    "source_key": "ACR-NKF-2020",
+    "section": "Définitions CA-AKI / CI-AKI",
+    "evidence_level": "",
+    "rationale_fr": "Une IRA après injection n'est pas forcément causée par le produit (CA-AKI ≠ CI-AKI).",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-DOS-01",
+    "domaine": "Dose / Cumul 72 h",
+    "description": "Trigger: at least one iodinated injection within the previous 72 h — Cumul d'iode sur 72 h.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI V2.4 §III",
+    "message_fr": "Injection(s) iodée(s) dans les 72 h précédentes : la dose d'iode cumulée est affichée dans le plan de prévention (injections multiples = facteur de risque lié à la procédure).",
+    "source_key": "CIRTACI-REIN-2.4",
+    "section": "§III (injections multiples 48–72 h)",
+    "evidence_level": "",
+    "rationale_fr": "Les injections multiples rapprochées sont un facteur de risque lié à la procédure.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-DOS-02",
+    "domaine": "Dose / Basse tension",
+    "description": "Trigger: route IV/IA 2nd pass && (egfr < 30 || aki) && no dialysis — Conseil biophysique basse tension.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "Nakaura 2011 ; Taguchi 2017",
+    "message_fr": "À discuter avec le radiologue/physicien : acquisition à basse tension (80–100 kV) avec réduction proportionnelle de l'iode (iode Z = 53, K-edge 33,2 keV : l'absorption photoélectrique augmente quand l'énergie moyenne se rapproche du K-edge). Études en scanner abdominal/hépatique. Ne modifie jamais le protocole.",
+    "source_key": "LOWKV-2011",
+    "section": "Résultats (−40 % de produit à 80 kVp)",
+    "evidence_level": "",
+    "rationale_fr": "Levier ALADA ; extrapolation au scanner cérébral à valider localement.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-ALL-03",
+    "domaine": "Allergy / Fruits de mer",
+    "description": "Trigger: seafood or \"iodine\" allergy declared — not an ICM allergy.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "Schabelman 2010",
+    "message_fr": "Allergie aux fruits de mer ou « allergie à l'iode » : ce n'est pas une allergie aux produits de contraste iodés et ce n'est pas une contre-indication. Pas de prémédication pour ce seul motif.",
+    "source_key": "SCHABELMAN-2010",
+    "section": "Conclusions",
+    "evidence_level": "",
+    "rationale_fr": "L'iode n'est pas un allergène ; le risque est comparable aux autres allergies alimentaires.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
+  },
+  {
+    "code": "R-PRG-01",
+    "domaine": "Grossesse",
+    "description": "Trigger: pregnancy — iodinated contrast during pregnancy.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "ESUR 2005 (grossesse)",
+    "message_fr": "Grossesse : injection seulement si l'indication est indispensable. Prévenir l'équipe pédiatrique : contrôle de la fonction thyroïdienne du nouveau-né pendant la 1re semaine.",
+    "source_key": "ESUR-PREG-2005",
+    "section": "Guidelines",
+    "evidence_level": "",
+    "rationale_fr": "L'iode libre peut freiner la thyroïde fœtale/néonatale.",
+    "version": "1.0",
+    "last_reviewed": "2026-12-02"
   }
 ]

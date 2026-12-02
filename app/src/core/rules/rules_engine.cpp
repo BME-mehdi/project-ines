@@ -1,5 +1,8 @@
 #include "rules_engine.hpp"
 
+#include "core/renal/renal_assessment.hpp"
+#include "embedded_rules.hpp"
+
 #include <QDate>
 #include <QFile>
 #include <QJsonArray>
@@ -110,31 +113,7 @@ bool is_tsa_or_cta_preset(TypeExamen t) {
 }
 
 std::optional<double> resolve_egfr(const Examen& examen) {
-    const auto& patient = examen.patient;
-    const auto& bilan = patient.dossier.bilan_renal;
-    if (bilan.edfg_relatif.has_value()) {
-        return bilan.edfg_relatif;
-    }
-    if (!bilan.creatinine_umol_l.has_value() || *bilan.creatinine_umol_l <= 0.0) {
-        return std::nullopt;
-    }
-    const double scr_mg_dl = *bilan.creatinine_umol_l / 88.4;
-    if (patient.age_ans >= 18) {
-        const bool female = (patient.sexe == Sexe::FEMININ);
-        const double kappa = female ? 0.7 : 0.9;
-        const double alpha = female ? -0.241 : -0.302;
-        const double f_sex = female ? 1.012 : 1.000;
-        const double ratio = scr_mg_dl / kappa;
-        return 142.0 *
-               std::pow(std::min(ratio, 1.0), alpha) *
-               std::pow(std::max(ratio, 1.0), -1.200) *
-               std::pow(0.9938, static_cast<double>(patient.age_ans)) *
-               f_sex;
-    }
-    if (patient.taille_cm.has_value() && *patient.taille_cm > 0.0) {
-        return (0.413 * (*patient.taille_cm)) / scr_mg_dl;
-    }
-    return std::nullopt;
+    return ines::renal::dfg_relatif(examen);
 }
 
 std::optional<double> resolve_egfr_abs(const Examen& examen, const std::optional<double>& egfr_rel) {
@@ -179,13 +158,14 @@ struct EvalContext {
     bool suspected_aki = false;
     bool hydration_indicated = false;
     bool r_all_01_triggered = false;
+    ines::renal::ResultatKdigo kdigo;
+    std::optional<double> hours_since_icm;
 };
 
 EvalContext build_context(const Examen& examen, const std::string& today_iso) {
     EvalContext ctx(examen, today_iso);
     const auto& dossier = examen.patient.dossier;
     const auto& allergie = dossier.allergie;
-    const VoieAdministration route = examen.protocole.voie;
 
     ctx.egfr = resolve_egfr(examen);
     ctx.egfr_abs = resolve_egfr_abs(examen, ctx.egfr);
@@ -194,18 +174,11 @@ EvalContext build_context(const Examen& examen, const std::string& today_iso) {
     ctx.is_hemodialysis_or_anuric_pd =
         (dossier.dialyse == DialyseType::HEMODIALYSIS ||
          dossier.dialyse == DialyseType::PERITONEAL_WITHOUT_DIURESIS);
-    ctx.suspected_aki = dossier.insuffisance_renale_aigue;
+    ctx.kdigo = ines::renal::evaluer_kdigo_historique(dossier.historique_creatinine);
+    ctx.suspected_aki = dossier.insuffisance_renale_aigue || ctx.kdigo.ira;
+    ctx.hours_since_icm = ines::renal::heures_depuis_derniere_injection(dossier);
 
-    const bool route_iv_or_2nd =
-        (route == VoieAdministration::INTRAVEINEUSE ||
-         route == VoieAdministration::INTRA_ARTERIELLE_2E_PASSAGE);
-    const bool route_1st = (route == VoieAdministration::INTRA_ARTERIELLE_1ER_PASSAGE);
-
-    ctx.hydration_indicated =
-        (ctx.egfr.has_value() || ctx.suspected_aki) &&
-        !ctx.is_hemodialysis_or_anuric_pd &&
-        ((route_iv_or_2nd && ((ctx.egfr.has_value() && *ctx.egfr < 30.0) || ctx.suspected_aki)) ||
-         (route_1st && ((ctx.egfr.has_value() && *ctx.egfr < 45.0) || ctx.suspected_aki)));
+    ctx.hydration_indicated = ines::renal::hydratation_indiquee(examen);
 
     if (allergie.hypersensibilite_iode_documentee && examen.produit.has_value()) {
         const auto& prod = *examen.produit;
@@ -448,7 +421,47 @@ bool evaluate_rule_code(const std::string& code, const EvalContext& ctx) {
         return dossier.dialyse == DialyseType::PERITONEAL_WITH_DIURESIS;
     }
     if (code == "R-REN-09") {
-        return examen.urgence_vitale && !bilan.creatinine_umol_l.has_value();
+        // Known renal disease: benefit/risk warning. Otherwise the Code AVC fast path (R-REN-11) applies.
+        return examen.urgence_vitale && !bilan.creatinine_umol_l.has_value() &&
+               (dossier.pathologie_renale_connue || dossier.insuffisance_renale_aigue);
+    }
+    if (code == "R-REN-11") {
+        return examen.urgence_vitale && !bilan.creatinine_umol_l.has_value() &&
+               !dossier.pathologie_renale_connue && !dossier.insuffisance_renale_aigue;
+    }
+    if (code == "R-REN-12") {
+        return ctx.kdigo.ira;
+    }
+    if (code == "R-REN-13") {
+        return dossier.reanimation &&
+               (route == VoieAdministration::INTRAVEINEUSE ||
+                route == VoieAdministration::INTRA_ARTERIELLE_2E_PASSAGE) &&
+               !ctx.is_hemodialysis_or_anuric_pd &&
+               ctx.egfr.has_value() && *ctx.egfr >= 30.0 && *ctx.egfr < 45.0;
+    }
+    if (code == "R-REN-14") {
+        return ines::renal::suivi_creatinine_indique(examen);
+    }
+    if (code == "R-REN-15") {
+        if (!examen.suivi.creatinine_controle_umol_l.has_value() || !bilan.creatinine_umol_l.has_value()) {
+            return false;
+        }
+        return ines::renal::evaluer_suivi_post_contraste(*bilan.creatinine_umol_l,
+                                                         *examen.suivi.creatinine_controle_umol_l,
+                                                         examen.suivi.heures_apres_injection).ira;
+    }
+    if (code == "R-DOS-01") {
+        return std::any_of(dossier.injections_72h.begin(), dossier.injections_72h.end(),
+                           [](const auto& inj) { return inj.heures_avant >= 0.0 && inj.heures_avant <= 72.0; });
+    }
+    if (code == "R-DOS-02") {
+        return ines::renal::plan_prevention(examen).conseil_bas_kv;
+    }
+    if (code == "R-ALL-03") {
+        return allergie.allergie_fruits_de_mer_ou_iode;
+    }
+    if (code == "R-PRG-01") {
+        return dossier.grossesse;
     }
     if (code == "R-REN-10") {
         return dossier.hypovolemie_ou_deshydratation && !ctx.hydration_indicated;
@@ -456,14 +469,14 @@ bool evaluate_rule_code(const std::string& code, const EvalContext& ctx) {
 
     // R-DEL-01: Inter-injection delay
     if (code == "R-DEL-01") {
-        if (!dossier.heures_depuis_derniere_injection_iodee.has_value()) {
+        if (!ctx.hours_since_icm.has_value()) {
             return false;
         }
-        const double hours = *dossier.heures_depuis_derniere_injection_iodee;
+        const double hours = *ctx.hours_since_icm;
+        // eGFR unknown (no dialysis): the 4 h minimum still applies to everyone.
         const bool normal_renal_window =
             (dossier.dialyse == DialyseType::NONE &&
-             ctx.egfr.has_value() &&
-             *ctx.egfr >= 30.0 &&
+             (!ctx.egfr.has_value() || *ctx.egfr >= 30.0) &&
              hours < 4.0);
         const bool impaired_or_dialysis_window =
             (((ctx.egfr.has_value() && *ctx.egfr < 30.0) ||
@@ -549,148 +562,10 @@ RulesEngine::RulesEngine() {
 }
 
 void RulesEngine::load_defaults() {
-    rules_ = {
-        {"R-TUN-01", "Legal / Consent", "!consent_obtained && !is_vital_emergency",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "Loi 2004-63 Art. 28, 62(4°) / Décret 93-1155",
-         "Consentement clinique éclairé (Décret 93-1155) / consentement tuteur légal si mineur (Loi 2004-63 Art. 28) non cochés. Si patient incapable de consentir en situation urgente de soin (Loi 2004-63 Art. 62(4°)), documenter le motif clinique avant validation."},
-        {"R-TUN-02", "Legal / Emergency", "!consent_obtained && is_vital_emergency",
-         NiveauAlerte::INFORMATION, OverridablePolicy::NA,
-         "Loi 2004-63 / CIRTACI",
-         "Dérogation d'urgence vitale activée (ex. AVC aigu / sauvetage de vie) — base thérapeutique (Loi 2004-63 Art. 62(4°)) et traçabilité renforcée appliquées."},
-        {"R-TUN-03", "Legal / Responsibility", "has_acknowledged_warnings && (clinician_id == null || override_rationale == \"\")",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::NO,
-         "Décret 93-1155",
-         "Identité du médecin prescripteur/radiologue et justification écrite obligatoires pour toute dérogation ou acquittement d'alerte."},
-        {"R-DAT-01", "Data Completeness", "Missing mandatory patient, product, catheter, creatinine date, or required height",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::NO,
-         "Deck Slide 2 / CIRTACI",
-         "Base patient/examen incomplète : renseigner les champs obligatoires (y compris taille si < 18 ans ou IA 1er passage, date de créatinine, produit et calibre cathéter)."},
-        {"R-ALL-01", "Allergy (Immediate)", "documented_icm_allergy && (culprit_molecule == product.molecule || skin_test_positive_for_product)",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::VITAL_EMERGENCY_ONLY,
-         "CIRTACI Allergie / Lerondeau",
-         "Hypersensibilité immédiate documentée à cette molécule / test cutané positif : injection contre-indiquée. Choisir une alternative validée (cluster distinct / IRM sans iode). (La prémédication ne remplace pas l'éviction.)"},
-        {"R-ALL-02", "Allergy (Cross-Risk)", "documented_icm_allergy && culprit_molecule != product.molecule && !skin_test_positive_for_product",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI Allergie / Lerondeau",
-         "Antécédent de réaction à un autre PCI (Grade 1–4 / EAACI) : privilégier changement de cluster (Group A <-> Group B iobitridol), vérifier le bilan allergologique cutané et assurer une surveillance stricte de 30 min avec chariot d'urgence."},
-        {"R-PRO-01", "Product Osmolality", "product.osmolality_class == \"HIGH\"",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::NO,
-         "CIRTACI V2.4",
-         "Produit de haute osmolalité interdit : utiliser uniquement un PCI de basse osmolalité ou iso-osmolaire (ATC V08AB)."},
-        {"R-PRO-02", "Product Concentration", "cerebral_ct_preset && product.concentration_mg_ml < 350",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::NO,
-         "Dr DKHIL & Fiches 17–21",
-         "Concentration insuffisante (< 350 mg I/mL) pour le protocole cérébral sélectionné."},
-        {"R-PRO-03", "Product Expiry", "product.expiry_date != null && product.expiry_date < today",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::NO,
-         "PCT / ANMPS",
-         "Flacon périmé : remplacer par un lot valide avant validation."},
-        {"R-PAR-01", "Protocol Flow Bounds", "age >= 18 && flow outside canonical preset bounds",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::VITAL_EMERGENCY_ONLY,
-         "Dr DKHIL & Fiches 17–21",
-         "Débit d'injection hors bornes du protocole adulte (CTP : 5–10 ; TSA/CTA : 3–4 ; Brain CT : 2–3 ; Mort encéphalique : 3,0 mL/s)."},
-        {"R-PAR-02", "Protocol Volume Bounds", "age >= 18 && volume outside canonical preset bounds",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::VITAL_EMERGENCY_ONLY,
-         "Dr DKHIL & Fiches 17–20",
-         "Volume de PDC hors bornes de sécurité du protocole adulte (CTP : 35–50 ; TSA/CTA : 60–80 ; Brain CT : 50–80 mL)."},
-        {"R-PAR-03", "ALADA / Pediatric Band", "age < 18 || reduced ALADA volume within valid band",
-         NiveauAlerte::INFORMATION, OverridablePolicy::NA,
-         "CIRTACI ALADA / Dr DKHIL",
-         "Si adulte : volume réduit cohérent avec ALADA. Si pédiatrique (< 18 ans) : vérifier l'adaptation pondérale du volume et du débit par le radiologue."},
-        {"R-PAR-04", "Catheter Safety (Hard)", "age >= 18 && catheter gauge insufficient for preset or flow > 5.0 mL/s",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::NO,
-         "Neuro Fiches 17–20",
-         "Calibre de cathéter insuffisant pour ce débit (risque d'extravasation / surpression). Fiche 20 : 16 G en CTP (> 5 mL/s) ; Fiches 18–19 : 18 G en CTA ; Fiche 17 : 20 G."},
-        {"R-PAR-05", "Catheter Advisory", "(CTP && flow <= 5.0 && 18G) || (TSA/CTA && 20G)",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "Neuro Fiches 18–20",
-         "Calibre inférieur à la recommandation optimale (16 G en CTP / 18 G en TSA-CTA). Confirmer veine antécubitale perméable et limite de pression de l'injecteur."},
-        {"R-PAR-06", "Brain-Death Criteria", "BRAIN_DEATH hemodynamic, delay, automatic injector, or 2 mL/kg criteria unmet",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::NO,
-         "Neuro Fiche 21 (SFNR)",
-         "Critères SFNR de mort encéphalique non remplis (PAM > 65, diurèse > 100 mL/h, PVC 6–8, délai >= 6 h, injecteur automatique, 2 mL/kg)."},
-        {"R-PAR-07", "Saline Chaser Bounds", "saline_chaser_ml > 0 && (saline_chaser_ml < 20 || saline_chaser_ml > 50)",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "Pratique standard (C6)",
-         "Volume du relais sérum physiologique inhabituel (20–50 mL recommandés si activé sur injecteur double-corps)."},
-        {"R-REN-01", "Creatinine Screen", "!is_vital_emergency && creatinine == null && risk_factors",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §VI.1",
-         "Dépistage de créatininémie / DFG requis avant injection (terrain à risque : HTA, diabète, néphropathie)."},
-        {"R-REN-02", "Creatinine Validity", "creatinine != null && ((acute && age_days > 7) || (!acute && age_days > 90))",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §VI.2",
-         "Dosage de créatinine périmé (> 7 jours si hospitalisé/aigu, > 3 mois sinon). Recontrôler avant injection hors urgence."},
-        {"R-REN-03", "eGFR Risk (IV / 2nd-pass IA)", "route in [IV, IA_2ND_PASS] && !is_hemodialysis_or_anuric_pd && (egfr < 30 || suspected_aki)",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §IV, §VII",
-         "Risque d'IRA-PC (DFG < 30 ou IRA suspectée). Pas de contre-indication formelle : valider bénéfice/risque, vérifier alternatives, et prescrire hydratation IV 7–15 mL/kg (NaCl 0,9 % ou NaHCO3 1,4 %)."},
-        {"R-REN-04", "eGFR Risk (1st-pass IA)", "route == IA_1ST_PASS && !is_hemodialysis_or_anuric_pd && (egfr < 45 || suspected_aki || ESUR ratio exceeded)",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §IV, §VII.3",
-         "Risque en voie artérielle 1er passage (DFG < 45, IRA, ou dépassement dose ESUR g I / DFG abs < 1,1 ou vol / DFG rel < 3 à 350 mg I/mL). Hydratation IV 7–15 mL/kg et réduction de dose requises."},
-        {"R-REN-05", "Hydration Adaptation", "hydration_indicated && (heart_failure || egfr < 15 || fluid_overload_risk)",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §VII.1",
-         "Risque de surcharge hydrosodée (IC, DFG < 15) : adapter le protocole d'hydratation IV (7–15 mL/kg) à l'état hémodynamique. (Hydratation orale non recommandée.)"},
-        {"R-REN-06", "Myeloma", "myeloma && (egfr == null || egfr >= 30) && !suspected_aki",
-         NiveauAlerte::INFORMATION, OverridablePolicy::NA,
-         "CIRTACI V2.4 §VII.2",
-         "Myélome sans insuffisance rénale : pas de sur-risque d'IRA-PC ni d'hydratation systématique ; corriger une éventuelle hypercalcémie."},
-        {"R-REN-07", "Hemodialysis", "dialysis_type == HEMODIALYSIS",
-         NiveauAlerte::INFORMATION, OverridablePolicy::NA,
-         "CIRTACI V2.4 §VII.7",
-         "Hémodialyse : pas de contre-indication au PCI ; ni hydratation IV systématique ni séance supplémentaire requise."},
-        {"R-REN-08", "Peritoneal Dialysis", "dialysis_type == PERITONEAL_WITH_DIURESIS",
-         NiveauAlerte::INFORMATION, OverridablePolicy::NA,
-         "CIRTACI V2.4 §VII.7",
-         "Dialyse péritonéale avec diurèse résiduelle : envisager hydratation IV pour préserver la fonction résiduelle (avis néphrologique)."},
-        {"R-REN-09", "Emergency Unknown eGFR", "is_vital_emergency && creatinine == null",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §VI.2",
-         "Urgence vitale sans créatininémie disponible : ne pas retarder l'imagerie (ex. AVC) ; réaliser un dosage post-examen, prévoir hydratation si DFG < 30 découvert et suspendre la metformine 48 h le cas échéant."},
-        {"R-REN-10", "Marked Dehydration", "hypovolemia_or_dehydration && !hydration_indicated",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §III",
-         "Déshydratation marquée (facteur de risque indépendant d'IRA-PC) : corriger la volémie par hydratation parentérale adaptée avant/pendant l'examen."},
-        {"R-DEL-01", "Inter-Injection Delay", "hours_since_last_icm < 4 (eGFR >= 30) or < 48 (eGFR < 30 or dialysis)",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §VII.5",
-         "Délai minimal entre deux injections iodées non respecté (4 h si DFG >= 30 ; 48 h si DFG < 30 ou dialyse). Confirmer si protocole neurovasculaire séquentiel urgent (TSA + CTP)."},
-        {"R-MED-01", "Metformin Stop", "on_metformin && (route == IA_1ST_PASS || suspected_aki || egfr < 30)",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §VII.6",
-         "Arrêt de la metformine le jour de l'examen pendant 48 heures (contrôle de la fonction rénale avant reprise)."},
-        {"R-MED-02", "Metformin Continue", "on_metformin && route in [IV, IA_2ND_PASS] && !suspected_aki && egfr >= 30",
-         NiveauAlerte::INFORMATION, OverridablePolicy::NA,
-         "CIRTACI V2.4 §VII.6",
-         "Metformine : ne pas interrompre avant scanner injecté (DFG >= 30 sans IRA)."},
-        {"R-MED-03", "NSAIDs", "on_nsaids && (suspected_aki || egfr < 30)",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §VII.6",
-         "AINS contre-indiqués en MRC stade IV/V (DFG < 30) ; suspension recommandée selon bénéfice/risque."},
-        {"R-MED-04", "ACEi / ARB", "on_acei_arb && hypovolemia_or_dehydration",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CIRTACI V2.4 §VII.6",
-         "IEC / ARA2 en contexte d'hypovolémie / déshydratation : évaluer suspension temporaire et corriger la volémie. (Pas d'arrêt systématique si normovolémique.)"},
-        {"R-MED-05", "Diuretics", "on_diuretics && (egfr < 30 || hypovolemia_or_dehydration)",
-         NiveauAlerte::INFORMATION, OverridablePolicy::NA,
-         "CIRTACI V2.4 §VII.6",
-         "Diurétiques : décision individualisée selon risque d'IRA-PC vs. surcharge hydrosodée."},
-        {"R-TRA-01", "Post-Injection Safety", "validated == true",
-         NiveauAlerte::INFORMATION, OverridablePolicy::NA,
-         "CIRTACI Allergie",
-         "Surveillance clinique obligatoire 30 min post-injection (chariot d'urgence disponible)."},
-        {"R-TRA-02", "CNPV Incident Export", "adverse_event_occurred == true",
-         NiveauAlerte::AVERTISSEMENT, OverridablePolicy::ACKNOWLEDGE,
-         "CNPV (Loi 84-84)",
-         "Incident ou réaction indésirable signalé : génération obligatoire de la fiche de pharmacovigilance CNPV (AdverseEvent FHIR + notification électronique/postale)."},
-        {"R-TRA-03", "Traceability Sign-Off", "step == TRACABILITE && (lot_number == \"\" || actual_volume_ml <= 0)",
-         NiveauAlerte::BLOQUANTE, OverridablePolicy::NO,
-         "PCT / ANMPS / Loi 2000-83",
-         "Numéro de lot (Medication.batch.lotNumber) et volume réellement injecté obligatoires pour clôturer et signer le rapport de traçabilité."}
-    };
+    // rules.json is embedded at build time (generated header), so the fallback can never drift from the file.
+    if (!load_from_bytes(QByteArray(ines::rules::kEmbeddedRulesJson))) {
+        rules_.clear();
+    }
 }
 
 bool RulesEngine::load_from_json(const std::string& path) {
@@ -698,9 +573,12 @@ bool RulesEngine::load_from_json(const std::string& path) {
     if (!file.open(QIODevice::ReadOnly)) {
         return false;
     }
+    return load_from_bytes(file.readAll());
+}
 
+bool RulesEngine::load_from_bytes(const QByteArray& bytes) {
     QJsonParseError parse_error{};
-    const QJsonDocument doc = QJsonDocument::fromJson(file.readAll(), &parse_error);
+    const QJsonDocument doc = QJsonDocument::fromJson(bytes, &parse_error);
     if (parse_error.error != QJsonParseError::NoError || doc.isNull()) {
         return false;
     }
@@ -759,6 +637,12 @@ bool RulesEngine::load_from_json(const std::string& path) {
         rule.message_fr = obj.contains("message_fr")
                               ? obj.value("message_fr").toString().toStdString()
                               : obj.value("message").toString().toStdString();
+        rule.source_key = obj.value("source_key").toString().toStdString();
+        rule.section = obj.value("section").toString().toStdString();
+        rule.evidence_level = obj.value("evidence_level").toString().toStdString();
+        rule.rationale_fr = obj.value("rationale_fr").toString().toStdString();
+        rule.version = obj.value("version").toString().toStdString();
+        rule.last_reviewed = obj.value("last_reviewed").toString().toStdString();
 
         loaded.push_back(std::move(rule));
     }
@@ -796,6 +680,8 @@ std::vector<EvaluationRegle> RulesEngine::evaluate(
         eval.cds_indicator = cds_indicator_for(rule.niveau);
         eval.source = rule.source;
         eval.message_fr = rule.message_fr;
+        eval.source_key = rule.source_key;
+        eval.version = rule.version;
 
         if (const auto it = existing_by_code.find(rule.code); it != existing_by_code.end()) {
             eval.acquittee = it->second->acquittee;

@@ -3,12 +3,14 @@
 #include <string>
 #include <vector>
 
+class QByteArray;
+
 #include "../domain/types.hpp"
 
 namespace ines::rules {
 
 /**
- * @brief Externalised clinical decision support rules engine (35 canonical rules).
+ * @brief Externalised clinical decision support rules engine (canonical rules).
  *
  * Loads rule metadata from JSON (or canonical built-in defaults), evaluates
  * patient/exam/product/protocol/traceability state against CANONICAL_SPEC §4,
@@ -16,10 +18,10 @@ namespace ines::rules {
  */
 class RulesEngine {
 public:
-    /** @brief Constructs the engine preloaded with the 35 canonical rules. */
+    /** @brief Constructs the engine preloaded with the canonical rules. */
     RulesEngine();
 
-    /** @brief Populates rule definitions with all 35 canonical defaults. */
+    /** @brief Populates rule definitions with the canonical rules embedded from data/rules.json. */
     void load_defaults();
 
     /**
@@ -28,6 +30,9 @@ public:
      * @return true if loaded and parsed successfully; false otherwise (existing rules preserved).
      */
     bool load_from_json(const std::string& path);
+
+    /** @brief Parses a rules JSON array from memory; existing rules are kept on failure. */
+    bool load_from_bytes(const QByteArray& bytes);
 
     /** @brief Returns the currently loaded clinical rule definitions. */
     const std::vector<ines::domain::RegleClinique>& rule_definitions() const;

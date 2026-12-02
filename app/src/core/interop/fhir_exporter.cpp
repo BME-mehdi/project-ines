@@ -1,4 +1,5 @@
 #include "core/interop/fhir_exporter.hpp"
+#include "core/renal/renal_assessment.hpp"
 
 #include <QByteArray>
 #include <QCryptographicHash>
@@ -1254,6 +1255,57 @@ std::string export_fhir_r4_bundle_json(
         }
     }
 
+    // 10b. Renal pivot: creatinine history, post-contrast follow-up, prevention plan (CarePlan)
+    for (std::size_t i = 0; i < dossier.historique_creatinine.size(); ++i) {
+        const auto& m = dossier.historique_creatinine[i];
+        add_bundle_entry(entries,
+                         make_numeric_observation("obs-creat-hist-" + std::to_string(i) + "-" + exam_id,
+                                                  QStringLiteral("2160-0"),
+                                                  QStringLiteral("Creatinine [Moles/volume] in Serum or Plasma"),
+                                                  QStringLiteral("laboratory"), QStringLiteral("Laboratory"),
+                                                  m.creatinine_umol_l, QStringLiteral("umol/L"),
+                                                  QStringLiteral("umol/L"), patient_id, qs(m.date_heure_iso)));
+    }
+    if (examen.suivi.creatinine_controle_umol_l.has_value()) {
+        QJsonObject obs = make_numeric_observation(
+            "obs-creat-suivi-" + exam_id, QStringLiteral("2160-0"),
+            QStringLiteral("Creatinine [Moles/volume] in Serum or Plasma"), QStringLiteral("laboratory"),
+            QStringLiteral("Laboratory"), *examen.suivi.creatinine_controle_umol_l, QStringLiteral("umol/L"),
+            QStringLiteral("umol/L"), patient_id, non_empty_or(examen.suivi.date_controle_iso, now_iso));
+        obs["note"] = QJsonArray{QJsonObject{{"text", QStringLiteral("Contrôle post-contraste à %1 h")
+                                                         .arg(examen.suivi.heures_apres_injection, 0, 'f', 0)}}};
+        add_bundle_entry(entries, obs);
+    }
+    const bool ca_aki = std::any_of(examen.evaluations.begin(), examen.evaluations.end(),
+                                    [](const auto& ev) { return ev.regle_code == "R-REN-15"; });
+    if (ca_aki) {
+        add_bundle_entry(entries,
+                         build_condition("cond-ca-aki-" + exam_id, QStringLiteral("N17.9"),
+                                         QStringLiteral("IRA associée au produit de contraste (CA-AKI) — causalité non établie"),
+                                         patient_id));
+    }
+    {
+        const auto plan = ines::renal::plan_prevention(examen);
+        QJsonArray activities;
+        for (const auto& l : plan.lignes) {
+            activities.append(QJsonObject{
+                {"detail", QJsonObject{{"status", QStringLiteral("not-started")},
+                                       {"description", qs(l.texte + " [" + l.source_key + "]")}}}});
+        }
+        if (!activities.isEmpty()) {
+            QJsonObject cp;
+            cp["resourceType"] = QStringLiteral("CarePlan");
+            cp["id"] = qs("careplan-renal-" + exam_id);
+            cp["status"] = QStringLiteral("draft");
+            cp["intent"] = QStringLiteral("proposal");
+            cp["title"] = QStringLiteral("Plan de prévention de l'IRA post-contraste");
+            cp["description"] = QStringLiteral("Proposition d'aide à la décision ; validation par le clinicien requise.");
+            cp["subject"] = ref_obj(QStringLiteral("Patient"), patient_id);
+            cp["activity"] = activities;
+            add_bundle_entry(entries, cp);
+        }
+    }
+
     // 11. AuditEvent & Provenance (Loi 2000-83 / ANCE-TunTrust readiness)
     std::string sig_digest = examen.signature_sha256;
     if (sig_digest.empty()) {
@@ -1453,6 +1505,21 @@ std::string export_cnpv_adr_draft_text(const ines::domain::Examen& examen) {
         oss << "   - Aucune injection enregistrée pour cet examen.\n";
     }
 
+    if (examen.suivi.creatinine_controle_umol_l.has_value()) {
+        const auto& br = examen.patient.dossier.bilan_renal;
+        oss << "\n5b. SUIVI RÉNAL POST-CONTRASTE\n";
+        oss << "   - Créatinine pré-examen       : "
+            << (br.creatinine_umol_l.has_value() ? fmt_double(*br.creatinine_umol_l, 0) + " µmol/L" : "non disponible")
+            << "\n";
+        oss << "   - Créatinine de contrôle      : " << fmt_double(*examen.suivi.creatinine_controle_umol_l, 0)
+            << " µmol/L à " << fmt_double(examen.suivi.heures_apres_injection, 0) << " h\n";
+        const bool ca_aki = std::any_of(examen.evaluations.begin(), examen.evaluations.end(),
+                                        [](const auto& ev) { return ev.regle_code == "R-REN-15"; });
+        oss << "   - Conclusion                  : "
+            << (ca_aki ? "IRA associée au produit de contraste (CA-AKI) — causalité non établie (ACR–NKF 2020)"
+                       : "Pas d'IRA selon les critères KDIGO / CIRTACI")
+            << "\n";
+    }
     oss << "\n6. NOTIFICATEUR & TRAÇABILITÉ MÉDICALE\n";
     oss << "   - Médecin notificateur        : "
         << (examen.medecin_prescripteur_nom.empty() ? "NON_RENSEIGNE" : examen.medecin_prescripteur_nom) << "\n";

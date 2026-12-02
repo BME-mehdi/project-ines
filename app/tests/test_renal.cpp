@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/domain/types.hpp"
+#include "core/interop/fhir_exporter.hpp"
 #include "core/math/clinical_math.hpp"
 #include "core/renal/renal_assessment.hpp"
 #include "core/rules/rules_engine.hpp"
@@ -296,6 +297,20 @@ TEST(RenalStorage, NewFieldsRoundTrip) {
     EXPECT_TRUE(back->patient.dossier.allergie.allergie_fruits_de_mer_ou_iode);
     EXPECT_EQ(*back->suivi.creatinine_controle_umol_l, 120.0);
     EXPECT_TRUE(back->conseil_bas_kv_accepte);
+}
+
+TEST(RenalFhir, CarePlanFollowUpAndCaAkiExported) {
+    Examen ex = base_exam();
+    set_egfr(ex, 25.0);
+    ex.suivi.creatinine_controle_umol_l = 140.0;
+    ex.suivi.heures_apres_injection = 60.0;
+    ex.evaluations = engine().evaluate(ex, kToday);
+    const std::string bundle = ines::interop::export_fhir_r4_bundle_json(ex);
+    EXPECT_NE(bundle.find("\"CarePlan\""), std::string::npos);
+    EXPECT_NE(bundle.find("obs-creat-suivi-"), std::string::npos);
+    EXPECT_NE(bundle.find("N17.9"), std::string::npos);
+    const std::string cnpv = ines::interop::export_cnpv_adr_draft_text(ex);
+    EXPECT_NE(cnpv.find("CA-AKI"), std::string::npos);
 }
 
 } // namespace

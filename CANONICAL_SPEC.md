@@ -58,7 +58,9 @@ All CT protocols enforce **Route = Intravenous (`IV`, SNOMED CT `47625008`)** an
 
 ---
 
-## 4. Canonical Externalised Rules Engine Specification (35 Rules)
+## 4. Canonical Externalised Rules Engine Specification (44 Rules)
+
+> Renal-pivot update (2026-12-02): `R-REN-09` and `R-DEL-01` revised to v2.0; nine rules added (table §4.1). Source of truth at runtime is `app/data/rules.json`; source keys resolve in `app/data/references.json`. Rules citing an unverified reference (`R-ALL-01`, `R-TRA-01`, `R-TRA-02`) are tracked in `presentation/OPEN_QUESTIONS.md`.
 
 ### Shared Derived Variables & Enums
 - `dialysis_type` ∈ `{"NONE", "HEMODIALYSIS", "PERITONEAL_WITH_DIURESIS", "PERITONEAL_WITHOUT_DIURESIS"}`
@@ -93,9 +95,9 @@ All CT protocols enforce **Route = Intravenous (`IV`, SNOMED CT `47625008`)** an
 | **R-REN-06** | Myeloma | `myeloma == true && (egfr == null || egfr >= 30) && !suspected_aki` | `INFORMATION` | `N/A` | Myélome sans insuffisance rénale : pas de sur-risque d'IRA-PC ni d'hydratation systématique ; corriger une éventuelle hypercalcémie. | CIRTACI V2.4 §VII.2 |
 | **R-REN-07** | Hemodialysis | `dialysis_type == "HEMODIALYSIS"` | `INFORMATION` | `N/A` | Hémodialyse : pas de contre-indication au PCI ; ni hydratation IV systématique ni séance supplémentaire requise. | CIRTACI V2.4 §VII.7 |
 | **R-REN-08** | Peritoneal Dialysis | `dialysis_type == "PERITONEAL_WITH_DIURESIS"` | `INFORMATION` | `N/A` | Dialyse péritonéale avec diurèse résiduelle : envisager hydratation IV pour préserver la fonction résiduelle (avis néphrologique). | CIRTACI V2.4 §VII.7 |
-| **R-REN-09** | Emergency Unknown eGFR | `is_vital_emergency && creatinine == null` | `AVERTISSEMENT` | `Acknowledge` | Urgence vitale sans créatininémie disponible : ne pas retarder l'imagerie (ex. AVC) ; réaliser un dosage post-examen, prévoir hydratation si `DFG < 30` découvert et suspendre la metformine 48 h le cas échéant. | CIRTACI V2.4 §VI.2 |
+| **R-REN-09** | Emergency Unknown eGFR | `is_vital_emergency && creatinine == null && (known_renal_disease || aki)` | `AVERTISSEMENT` | `Acknowledge` | Urgence vitale sans créatininémie chez un patient avec pathologie rénale connue ou IRA : ne pas retarder l'imagerie si l'urgence l'exige ; évaluer le bénéfice/risque, doser la créatinine dès que possible, prévoir une hydratation après l'examen si insuffisance rénale avancée. *(v2.0)* | CIRTACI V2.4 §VI.2 · `CIRTACI-REIN-2.4` |
 | **R-REN-10** | Marked Dehydration | `hypovolemia_or_dehydration == true && !hydration_indicated` | `AVERTISSEMENT` | `Acknowledge` | Déshydratation marquée (facteur de risque indépendant d'IRA-PC) : corriger la volémie par hydratation parentérale adaptée avant/pendant l'examen. | CIRTACI V2.4 §III |
-| **R-DEL-01** | Inter-Injection Delay | `hours_since_last_icm != null && (((!is_hemodialysis_or_anuric_pd && dialysis_type != "PERITONEAL_WITH_DIURESIS" && egfr != null && egfr >= 30) && hours_since_last_icm < 4) || (((egfr != null && egfr < 30) || dialysis_type != "NONE") && hours_since_last_icm < 48))` | `AVERTISSEMENT` | `Acknowledge` | Délai minimal entre deux injections iodées non respecté (`4 h` si `DFG ≥ 30` ; `48 h` si `DFG < 30` ou dialyse). Confirmer si protocole neurovasculaire séquentiel urgent (TSA + CTP). | CIRTACI V2.4 §VII.5 |
+| **R-DEL-01** | Inter-Injection Delay | `hours_since_last_icm != null && (((egfr >= 30 || egfr == null) && no dialysis && hours < 4) || ((egfr < 30 || dialysis) && hours < 48))` | `AVERTISSEMENT` | `Acknowledge` | Délai minimal entre deux injections iodées non respecté (4 h si DFG >= 30 ; 48 h si DFG < 30 ou dialyse). Confirmer si protocole neurovasculaire séquentiel urgent (TSA + CTP). *(v2.0)* | CIRTACI V2.4 §VII.5 · `CIRTACI-REIN-2.4` |
 | **R-MED-01** | Metformin Stop | `on_metformin && (route == "IA_1ST_PASS" || suspected_aki || (egfr != null && egfr < 30))` | `AVERTISSEMENT` | `Acknowledge` | Arrêt de la metformine le jour de l'examen pendant **48 heures** (contrôle de la fonction rénale avant reprise). | CIRTACI V2.4 §VII.6 |
 | **R-MED-02** | Metformin Continue | `on_metformin && route in ["IV", "IA_2ND_PASS"] && !suspected_aki && egfr != null && egfr >= 30` | `INFORMATION` | `N/A` | Metformine : **ne pas interrompre** avant scanner injecté (`DFG ≥ 30` sans IRA). | CIRTACI V2.4 §VII.6 |
 | **R-MED-03** | NSAIDs | `on_nsaids && (suspected_aki || (egfr != null && egfr < 30))` | `AVERTISSEMENT` | `Acknowledge` | AINS contre-indiqués en MRC stade IV/V (`DFG < 30`) ; suspension recommandée selon bénéfice/risque. | CIRTACI V2.4 §VII.6 |
@@ -104,6 +106,23 @@ All CT protocols enforce **Route = Intravenous (`IV`, SNOMED CT `47625008`)** an
 | **R-TRA-01** | Post-Injection Safety | `validated == true` | `INFORMATION` | `N/A` | Surveillance clinique obligatoire **30 min post-injection** (chariot d'urgence disponible). | CIRTACI Allergie |
 | **R-TRA-02** | CNPV Incident Export | `adverse_event_occurred == true` | `AVERTISSEMENT` | `Acknowledge` | Incident ou réaction indésirable signalé : génération obligatoire de la fiche de pharmacovigilance **CNPV** (`AdverseEvent` FHIR + notification électronique/postale). | CNPV (Loi 84-84) |
 | **R-TRA-03** | Traceability Sign-Off | `step == "TRACABILITE" && (lot_number == "" || actual_volume_ml <= 0)` | `BLOQUANTE` | `No` | Numéro de lot (`Medication.batch.lotNumber`) et volume réellement injecté obligatoires pour clôturer et signer le rapport de traçabilité. | PCT / ANMPS / Loi 2000-83 |
+
+
+### 4.1 Renal-pivot rules (added 2026-12-02)
+
+No renal rule is `BLOQUANTE`: CIRTACI V2.4 §VII states there is no formal contraindication in renal failure. `R-REN-15` uses CA-AKI wording ("causalité non établie") per ACR–NKF 2020.
+
+| Rule ID | Domain | Trigger Condition | Severity | Overridable | Clinical Action / Message (FR) | Source |
+|---|---|---|---|---|---|---|
+| **R-REN-11** | Renal / Code AVC | `is_vital_emergency && creatinine == null && !known_renal_disease && !aki` | `INFORMATION` | `N/A` | Code AVC sans pathologie rénale connue : ne pas retarder l'angioscanner/la perfusion pour la créatinine. Créatinine en attente — dosage dès que possible et contrôle post-examen programmé. *(v1.0)* | CIRTACI V2.4 §VI.2 · `CIRTACI-REIN-2.4` |
+| **R-REN-12** | Renal / IRA en cours | `creatinine history meets KDIGO (rise >= 26.5 umol/L within 48 h or >= 1.5x baseline within 7 days)` | `AVERTISSEMENT` | `Acknowledge` | IRA en cours détectée sur l'historique de créatinine (critères KDIGO). DFGe NON FIABLE — créatinine non stable. Facteur de risque majeur d'IRA-PC : réévaluer l'indication, hydratation, arrêt de la metformine. *(v1.1)* | KDIGO 2012 / CIRTACI V2.4 §III · `KDIGO-KHWAJA-2012` |
+| **R-REN-13** | Renal / Réanimation | `icu && route in [IV, IA_2ND_PASS] && 30 <= egfr < 45` | `INFORMATION` | `N/A` | Réanimation avec DFGe 30–44 : l'ESUR 2018 recommande des mesures préventives sous 45 en réanimation (niveau de preuve C). Non repris par la fiche CIRTACI V2.4 : décision du clinicien. *(v1.0)* | ESUR 2018 Part 1 · `ESUR-PCAKI-1` |
+| **R-REN-14** | Renal / Suivi | `at-risk patient (hydration indicated, AKI, dehydration, ICU eGFR < 45) or emergency without creatinine` | `INFORMATION` | `N/A` | Programmer une créatinine de contrôle 48–72 h après l'injection (patient à risque ou créatinine pré-examen indisponible). *(v1.0)* | CIRTACI V2.4 §II, §VI.2 · `CIRTACI-REIN-2.4` |
+| **R-REN-15** | Renal / IRA-PC | `follow-up creatinine vs pre-exam baseline: rise >= 26.5 umol/L or >= 1.5x within 48–72 h` | `AVERTISSEMENT` | `Acknowledge` | IRA associée au produit de contraste (CA-AKI) — causalité non établie. Informer le médecin référent ; envisager une déclaration CNPV si effet indésirable retenu. *(v1.0)* | CIRTACI V2.4 §II / ACR–NKF 2020 · `ACR-NKF-2020` |
+| **R-DOS-01** | Dose / Cumul 72 h | `at least one iodinated injection within the previous 72 h` | `INFORMATION` | `N/A` | Injection(s) iodée(s) dans les 72 h précédentes : la dose d'iode cumulée est affichée dans le plan de prévention (injections multiples = facteur de risque lié à la procédure). *(v1.0)* | CIRTACI V2.4 §III · `CIRTACI-REIN-2.4` |
+| **R-DOS-02** | Dose / Basse tension | `route IV/IA 2nd pass && (egfr < 30 || aki) && no dialysis` | `INFORMATION` | `N/A` | À discuter avec le radiologue/physicien : acquisition à basse tension (80–100 kV) avec réduction proportionnelle de l'iode (iode Z = 53, K-edge 33,2 keV : l'absorption photoélectrique augmente quand l'énergie moyenne se rapproche du K-edge). Études en scanner abdominal/hépatique. Ne modifie jamais le protocole. *(v1.0)* | Nakaura 2011 ; Taguchi 2017 · `LOWKV-2011` |
+| **R-ALL-03** | Allergy / Fruits de mer | `seafood or "iodine" allergy declared` | `INFORMATION` | `N/A` | Allergie aux fruits de mer ou « allergie à l'iode » : ce n'est pas une allergie aux produits de contraste iodés et ce n'est pas une contre-indication. Pas de prémédication pour ce seul motif. *(v1.0)* | Schabelman 2010 · `SCHABELMAN-2010` |
+| **R-PRG-01** | Grossesse | `pregnancy` | `INFORMATION` | `N/A` | Grossesse : injection seulement si l'indication est indispensable. Prévenir l'équipe pédiatrique : contrôle de la fonction thyroïdienne du nouveau-né pendant la 1re semaine. *(v1.0)* | ESUR 2005 (grossesse) · `ESUR-PREG-2005` |
 
 ---
 

@@ -59,14 +59,14 @@ Flow mirrors the real department workflow: **Patient → Produit → Protocole �
 | **1. Patient** | Collects age, **sex** (required for adult CKD-EPI), weight, **height** (required if `< 18 y`, `IA_1ST_PASS`, and Digital Twin), consent / emergency care basis (`Loi 2004-63`), allergy history (Ring & Messmer / EAACI), serum creatinine & date → eGFR, comorbidities, medications | `Patient`, `Consent`, `AllergyIntolerance`, `Observation`, `Condition`, `MedicationStatement` |
 | **2. Produit** | Catalogue of Tunisian-registered low-/iso-osmolar ICMs (PCT/ANMPS: *Omnipaque*, *Mediscan* [iohexol], *Visipaque*, *Iopamiron*, *Xenetix*, *Iomeron*, *Ultravist*), concentration (`mg I/mL`), osmolality, expiry; integrates ML `AllergyRecommender` | `Medication`, optional `MedicationKnowledge` *(FMM 0)* (`ATC V08AB`) |
 | **3. Protocole** | Preset selector (**CTP** & **TSA CTA** primary; Fiches 17–21 secondary), locked to **IV** for CT; auto-computes iodine dose (`g`) and duration (`s`); validates catheter compatibility | `ServiceRequest`, `MedicationRequest`, `PlanDefinition`, `ActivityDefinition` |
-| **4. Vérification** | **Core of the solution.** Externalised 35-rule engine crossing Patient + Product + Protocol → **CDS Hooks**-aligned tiered alerts: *Bloquante* (`critical`) / *Avertissement* (`warning`) / *Information* (`info`) | **CDS Hooks** (`patient-view`, `order-select`, `order-sign`), `DetectedIssue` |
+| **4. Vérification** | **Core of the solution.** Externalised 44-rule engine crossing Patient + Product + Protocol → **CDS Hooks**-aligned tiered alerts: *Bloquante* (`critical`) / *Avertissement* (`warning`) / *Information* (`info`) | **CDS Hooks** (`patient-view`, `order-select`, `order-sign`), `DetectedIssue` |
 | **5. Traçabilité** | Records validated execution (product, lot, actual volume, flow, catheter, 30-min surveillance, incidents, override rationale), runs `PatientDigitalTwin` CT `HU(t)` surveillance, exports signed report + **CNPV** ADR draft | `MedicationAdministration`, `ImagingStudy`, `Observation`, `AdverseEvent`, `AuditEvent`, `Provenance` |
 
 ### 2.2 Three-Layer Architecture (Aligned with Tiers 1–3)
 Each layer builds on the previous; an incomplete Layer 1 is flagged before any injection:
 1. **Layer 1 — Patient medical record:** identity/consent (or emergency care basis), allergies, medications, renal function (CKD-EPI 2021 / Schwartz), hemodynamic state.
 2. **Layer 2 — Clinical need:** exam preset (**CTP** or **TSA CTA**), IV route, injection parameters, ALADA dose optimisation, acquisition window.
-3. **Layer 3 — Verification & traceability:** externalised 35-rule engine, tiered alerts, signed exportable report (`Loi 2000-83`), Digital Twin surveillance, and CNPV pharmacovigilance export.
+3. **Layer 3 — Verification & traceability:** externalised 44-rule engine, tiered alerts, signed exportable report (`Loi 2000-83`), Digital Twin surveillance, and CNPV pharmacovigilance export.
 
 **Canonical Mock-Up Example (corrected from Slides 4, 7, 9):**
 - *Step 1 Patient:* `72 kg`, `58 ans`, **Sexe : Masculin** (required for CKD-EPI 2021), `175 cm`, no allergy, creatinine `100 µmol/L` (`1.131 mg/dL`) → **CKD-EPI 2021 eGFR = `75.24 mL/min/1.73 m²`**, dosage 5 days old = valid, metformin continued (`eGFR ≥ 30`), normovolemic, no heart failure, consent obtained.
@@ -124,7 +124,7 @@ Each layer builds on the previous; an incomplete Layer 1 is flagged before any i
 - **Route (Dr DKHIL):** CT = **IV**; IA = conventional angiography only.
 - **Authoritative protocols:** **TSA CTA `80 mL @ 3.0–4.0 mL/s`** (`18 G`), **CTP `50 mL @ 5.0–10.0 mL/s`** (`16 G`), both **`≥ 350 mg I/mL`**.
 - **Renal & allergy logic:** **SFR-CIRTACI V2.4** + **SFR-CIRTACI Immediate Hypersensitivity**.
-- **Externalised rules engine:** 35-rule table (`CANONICAL_SPEC.md §4`) stored outside UI code for auditability.
+- **Externalised rules engine:** 44-rule table (`CANONICAL_SPEC.md §4`) stored outside UI code for auditability.
 - **Tunisian legal & data rules:** `Loi 2004-63` consent/therapeutic/emergency handling, sovereign Tunisian hosting (`Décret-loi 2023-17`), `CNPV` ADR export, no real patient data in prototypes.
 
 ---
@@ -136,10 +136,10 @@ Each layer builds on the previous; an incomplete Layer 1 is flagged before any i
 |---|---|
 | Problem statement, guiding principle, 5-module design, 3-layer architecture | ✅ Done |
 | **Bibliographic search (Deliverable 2)** + Tunisian legal & FHIR/HL7 architecture | ✅ Done ([DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md](file:///home/mehdi/Documents/project-ines/DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md)) |
-| **Resolution of all contradictions (C1–C10 & §4.3) + 35-rule externalised spec** | ✅ Done ([CANONICAL_SPEC.md](file:///home/mehdi/Documents/project-ines/CANONICAL_SPEC.md)) |
+| **Resolution of all contradictions (C1–C10 & §4.3) + externalised rule spec (now 44 rules)** | ✅ Done ([CANONICAL_SPEC.md](file:///home/mehdi/Documents/project-ines/CANONICAL_SPEC.md)) |
 | **AI Modules (ML Allergy Recommender + Patient Digital Twin CT Surveillance)** | ✅ Implemented & tested in Python + C++20 ([ai_modules](file:///home/mehdi/Documents/project-ines/ai_modules)) |
-| Update preliminary report PDF & PowerPoint deck to match canonical spec | 📝 Errata documented in `CANONICAL_SPEC.md §5`, not yet re-exported |
-| Full C++20 / Qt 6 Desktop App (`app/`) | 📝 Ready to build in Codex using the engineered prompt |
+| Final presentation (renal pivot) | ✅ `presentation/Presentation_PCI_IRA.pptx`, built by `presentation/build_deck.js`; preliminary report PDF not re-exported |
+| Full C++20 / Qt 6 Desktop App (`app/`) | ✅ Built; 44 rules, 44/44 ctest pass, 19/19 vignettes (`docs/VALIDATION_REPORT.md`) |
 
 ### 4.2 Contradictions Resolution Log (All Resolved by Source Hierarchy)
 | # | Topic | Former Conflict | Canonical Resolution & Winning Tier |
@@ -168,9 +168,32 @@ Each layer builds on the previous; an incomplete Layer 1 is flagged before any i
 
 ## 6. Actionable Next Steps
 
-1. **Build the C++20 / Qt 6 Desktop App (`app/`)** using the Codex master prompt, encoding the 35 externalised rules (`CANONICAL_SPEC.md §4`) and integrating `AllergyRecommender` & `PatientDigitalTwin`.
+1. **Clinician review** of the vignette expected verdicts and of the open items in `presentation/OPEN_QUESTIONS.md` (the app is built; see §7).
 2. **Run Automated Scenario Tests** (`ctest`) covering clinical rules, Tunisian legal gates, FHIR R4 / CNPV exports, and AI module edge cases.
 3. **Apply Errata to Report & Slides** (`CANONICAL_SPEC.md §5`) and send the 2-question confirmation note (`CANONICAL_SPEC.md §6`) to Dr DKHIL.
+
+---
+
+## 7. Renal-risk pivot (2026-12-02)
+
+The project's clinical focus is now post-contrast acute kidney injury (IRA-PC / PC-AKI), within the same cerebral CT scope. Audit: `docs/AUDIT_RENAL_PIVOT.md`; validation: `docs/VALIDATION_REPORT.md`; deck: `presentation/Presentation_PCI_IRA.pptx`.
+
+| Feature | Rules / module | Source key |
+|---|---|---|
+| AKI-in-progress detection from creatinine history (KDIGO) | `R-REN-12` | `KDIGO-KHWAJA-2012` |
+| Kinetic eGFR, information only | renal module | `CHEN-KGFR-2013`, `CHEN-2019` |
+| Code AVC fast path (no added mandatory field) | `R-REN-11`, `R-REN-09` v2 | `CIRTACI-REIN-2.4` §VI.2 |
+| Prevention plan + 48–72 h follow-up loop (CA-AKI, causality not established) | `R-REN-14`, `R-REN-15` | `CIRTACI-REIN-2.4`, `ACR-NKF-2020` |
+| 72 h iodine ledger; same-session acquisitions excluded from the delay rule | `R-DOS-01`, `R-DEL-01` v2 | `CIRTACI-REIN-2.4` §III, §VII.5 |
+| Low-kV advisory (displayed and acceptance audited; never changes the protocol) | `R-DOS-02` | `LOWKV-2011`, `LOWKV-2017` |
+| ICU with eGFR 30–44 | `R-REN-13` | `ESUR-PCAKI-1` |
+| Rule provenance ("Pourquoi ?") | UI | `app/data/references.json` |
+
+Terminology: IRA-PC / PC-AKI is the umbrella term; CA-AKI vs CI-AKI follows ACR–NKF 2020. Diabetes, age and metformin are shown as screening items, not independent risk factors (CIRTACI V2.4 §III). No renal risk score is computed.
+
+**Project choice, not a guideline requirement:** CIRTACI V2.4 §V cites "CKD-EPI" without a version; the app uses CKD-EPI 2021 (race-free, `CKD-EPI-2021`). EKFC is not implemented.
+
+New references (all verified unless noted in `presentation/OPEN_QUESTIONS.md`): Khwaja 2012 (KDIGO summary, doi:10.1159/000339789), Davenport 2020 (ACR–NKF, doi:10.1148/radiol.2019192094), van der Molen 2018 parts 1–2 (ESUR, doi:10.1007/s00330-017-5246-5, 10.1007/s00330-017-5247-4), Inker 2021 (doi:10.1056/NEJMoa2102953), Chen 2013 (doi:10.1681/ASN.2012070653), Chen & Chiaramonte 2019 (doi:10.1016/j.xkme.2019.06.002), James 2022 (doi:10.1001/jama.2022.13382), Park 2023 (doi:10.23876/j.krcp.22.148), Yuan 2023 (doi:10.1161/CIRCOUTCOMES.122.009235), Nakaura 2011, Taguchi 2017, Schabelman 2010, Webb 2005; vendor documentation for Guerbet Contrast&Care and Bayer Certegra P3T.
 
 ---
 
@@ -183,5 +206,5 @@ Each layer builds on the previous; an incomplete Layer 1 is flagged before any i
 | `Développement_d_une_application_d_aide_à_la_gestion_des_produits_de_contraste_en_scanner_de_perfusion_cérébrale-1.pdf` | Preliminary report, 28 Oct 2026 | **Tier 4** |
 | `Application-daide-à-la-gestion-des-produits-de-contraste-en-CTP.pptx` | 10-slide deck, 3-layer architecture + mock-ups | **Tier 4** |
 | [DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md](file:///home/mehdi/Documents/project-ines/DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md) | Bibliographic search, Tunisian legal matrix, HL7/FHIR/IHE mapping | Deliverable 2 + Architecture |
-| [CANONICAL_SPEC.md](file:///home/mehdi/Documents/project-ines/CANONICAL_SPEC.md) | Contradiction resolution, canonical presets, equations, 32-rule table | Implementation Spec |
+| [CANONICAL_SPEC.md](file:///home/mehdi/Documents/project-ines/CANONICAL_SPEC.md) | Contradiction resolution, canonical presets, equations, 44-rule table | Implementation Spec |
 | [ai_modules](file:///home/mehdi/Documents/project-ines/ai_modules) | ML Allergy Recommender + Patient Digital Twin (Python + C++20 + tests) | AI / Surveillance Modules |

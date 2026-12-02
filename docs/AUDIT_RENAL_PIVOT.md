@@ -2,6 +2,8 @@
 
 Date: 2026-12-02. Scope: read-only audit before the "IRA post-contraste" pivot. No code was changed.
 
+> **Status (2026-12-02): implemented.** R1–R8 are in `app/` (44 rules, 44/44 tests pass); vignettes Q1–Q10, Q8b, N1–N8 pass 19/19 with 0 missed contraindications (`docs/VALIDATION_REPORT.md`); the stale docs listed in §4 are fixed; the deck is `presentation/Presentation_PCI_IRA.pptx`. Remaining items: `presentation/OPEN_QUESTIONS.md`.
+
 ## 1. Repo map and build status
 
 | Area | Content | State |

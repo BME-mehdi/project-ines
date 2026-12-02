@@ -6,7 +6,16 @@ This repository currently contains the project context and source materials for 
 
 ## Build, Test, and Development Commands
 
-No build, run, or test commands are configured at this stage. For document changes, review the rendered Markdown and confirm that links, tables, and French accents display correctly. When implementation begins, document the chosen setup and commands here (including prerequisites) and add the project’s test instructions.
+Prerequisites: CMake ≥ 3.21, Ninja, a C++20 compiler, Qt 6 (Widgets, Sql, PrintSupport), GoogleTest; Node.js for the deck; LibreOffice + `pdftoppm` for deck QA.
+
+```bash
+cmake -S app -B app/build -G Ninja && cmake --build app/build   # build the Qt app and tests
+(cd app/build && ctest)                                          # unit tests + vignettes (writes vignette_results.md)
+app/build/ines_contrast_app --capture app/tests/vignettes/N3.json presentation/assets/screens  # synthetic screenshots
+(cd presentation && npm install && node build_deck.js)          # rebuild Presentation_PCI_IRA.pptx
+```
+
+`build_deck.js` refuses unverified source keys and reads `app/build/vignette_results.md`, so run `ctest` first. For document changes, check that Markdown links, tables and French accents render correctly.
 
 ## Writing and Naming Conventions
 

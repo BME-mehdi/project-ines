@@ -7,6 +7,7 @@
 #include <QScrollBar>
 #include <QScrollArea>
 
+#include <QColor>
 #include <QComboBox>
 #include <QDate>
 #include <QDateTime>
@@ -19,6 +20,7 @@
 #include <QPushButton>
 #include <QHeaderView>
 #include <QStackedWidget>
+#include <QListWidget>
 #include <QTableWidget>
 #include <QUuid>
 #include <QVBoxLayout>
@@ -29,6 +31,7 @@
 
 #include "core/interop/fhir_exporter.hpp"
 #include "core/math/clinical_math.hpp"
+#include "core/vignette/vignette.hpp"
 #include "core/workflow/worklist.hpp"
 #include "ui/admin_panel_widget.hpp"
 #include "ui/step1_patient_widget.hpp"
@@ -265,6 +268,33 @@ void MainWindow::open_examen(const std::string& examen_id) {
     }
 }
 
+void MainWindow::refresh_decision_panel() {
+    using ines::domain::NiveauAlerte;
+    // Step 1 is the widest form and shows its own DFGe band; give it the panel only on wide screens.
+    decision_panel_->setVisible(current_step_ == 1 || current_step_ == 2 || (current_step_ == 0 && width() >= 1600));
+    const auto& evals = examen_.evaluations;
+    const std::string v = ines::vignette::verdict(evals);
+    struct Look { const char* text; const char* fg; const char* bg; };
+    const Look look = v == "CONTRE_INDIQUE" ? Look{"Alerte bloquante : injection impossible en l'état", "#991B1B", "#FEE2E2"}
+                    : v == "PRECAUTIONS"    ? Look{"Avertissement(s) : un motif sera demandé à la signature", "#92400E", "#FEF3C7"}
+                                            : Look{"Aucune alerte bloquante ni avertissement", "#166534", "#DCFCE7"};
+    decision_verdict_->setText(QString::fromUtf8(look.text));
+    decision_verdict_->setStyleSheet(QStringLiteral("color: %1; background: %2; font-weight: 700; padding: 8px; border-radius: 6px;")
+                                         .arg(QString::fromUtf8(look.fg), QString::fromUtf8(look.bg)));
+    decision_list_->clear();
+    for (NiveauAlerte level : {NiveauAlerte::BLOQUANTE, NiveauAlerte::AVERTISSEMENT, NiveauAlerte::INFORMATION}) {
+        for (const auto& ev : evals) {
+            if (ev.niveau != level) continue;
+            std::string msg = ev.message_fr.substr(0, std::min(ev.message_fr.find(". "), ev.message_fr.find(" (")));  // gist; full text in tooltip
+            if (msg.size() > 110) msg = msg.substr(0, 107) + "…";
+            auto* item = new QListWidgetItem(QStringLiteral("%1 · %2").arg(qstr(ev.regle_code), qstr(msg)), decision_list_);
+            item->setForeground(QColor(level == NiveauAlerte::BLOQUANTE ? "#B42318"
+                                       : level == NiveauAlerte::AVERTISSEMENT ? "#B45309" : "#1D4ED8"));
+            item->setToolTip(qstr(ev.message_fr));
+        }
+    }
+}
+
 // Technician goes to the injection; a signed exam opens on its signature; anything else starts at step 1.
 int MainWindow::natural_step() const {
     const bool signed_ = examen_.statut == ines::domain::StatutExamen::VALIDE ||
@@ -302,7 +332,7 @@ void MainWindow::setup_ui() {
     top_layout->addWidget(home_btn_);
 
     patient_label_ = new QLabel(QStringLiteral("Patient :"), top_bar);
-    patient_label_->setStyleSheet(QStringLiteral("color: #E2E8F0; font-weight: 600;"));
+    patient_label_->setStyleSheet(QStringLiteral("color: #E2E8F0; background: transparent; font-weight: 600;"));
     top_layout->addWidget(patient_label_);
 
     patient_combo_ = new QComboBox(top_bar);
@@ -385,7 +415,39 @@ void MainWindow::setup_ui() {
     stack_->addWidget(step3_);
     stack_->addWidget(step4_);
     stack_->addWidget(step5_);
-    wf->addWidget(stack_, 1);
+    // Live "Décision" panel beside steps 1–3: same rules as step 4, updated on every change.
+    auto* body = new QHBoxLayout();
+    body->setSpacing(10);
+    body->addWidget(stack_, 1);
+    decision_panel_ = new QFrame(central);
+    decision_panel_->setObjectName(QStringLiteral("decisionPanel"));
+    decision_panel_->setFixedWidth(290);
+    decision_panel_->setStyleSheet(QStringLiteral(
+        "#decisionPanel { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; }"));
+    auto* dp = new QVBoxLayout(decision_panel_);
+    dp->setContentsMargins(12, 12, 12, 12);
+    dp->setSpacing(8);
+    auto* dp_title = new QLabel(QStringLiteral("Décision"), decision_panel_);
+    dp_title->setStyleSheet(QStringLiteral("font-size: 17px; font-weight: 700; color: #0F2942;"));
+    dp->addWidget(dp_title);
+    decision_verdict_ = new QLabel(decision_panel_);
+    decision_verdict_->setWordWrap(true);
+    dp->addWidget(decision_verdict_);
+    decision_list_ = new QListWidget(decision_panel_);
+    decision_list_->setWordWrap(true);
+    decision_list_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    decision_list_->setStyleSheet(QStringLiteral("QListWidget { border: none; } QListWidget::item { padding: 6px 2px; }"));
+    connect(decision_list_, &QListWidget::itemClicked, this, [this]() { on_step_selected(3); });
+    dp->addWidget(decision_list_, 1);
+    auto* dp_note = new QLabel(QStringLiteral("Aide à la décision : le médecin décide et signe à l'étape 4."), decision_panel_);
+    dp_note->setWordWrap(true);
+    dp_note->setStyleSheet(QStringLiteral("color: #64748B; font-size: 12px;"));
+    dp->addWidget(dp_note);
+    auto* dp_go = new QPushButton(QStringLiteral("Voir le détail et signer →"), decision_panel_);
+    connect(dp_go, &QPushButton::clicked, this, [this]() { on_step_selected(3); });
+    dp->addWidget(dp_go);
+    body->addWidget(decision_panel_);
+    wf->addLayout(body, 1);
 
     // Bottom navigation bar
     auto* nav_bar = new QHBoxLayout();
@@ -611,6 +673,13 @@ void MainWindow::on_step_selected(int step_index) {
         reevaluate_rules();
     } else if (step_index == 4) {
         step5_->load_examen(examen_);
+    }
+
+    const bool locked = examen_.statut == ines::domain::StatutExamen::VALIDE ||
+                        examen_.statut == ines::domain::StatutExamen::INJECTE;
+    if (step_index != current_step_ && user_.role == ines::domain::Role::MEDECIN && user_.actif && !locked &&
+        !examen_.patient.nom_complet.empty()) {
+        db_.save_examen(examen_, user_.id, user_.nom);  // draft visible on "Demandes du service"
     }
 
     current_step_ = step_index;
@@ -938,6 +1007,8 @@ void MainWindow::apply_rbac_and_status() {
 
     status_badge_->setText(qstr(ines::domain::libelle(examen_.statut)));
     status_badge_->setStyleSheet(status_badge_style(examen_.statut));
+
+    refresh_decision_panel();
 
     prev_btn_->setEnabled(current_step_ > 0);
     const bool can_advance = (current_step_ < 3) || (current_step_ == 3 && step5_unlocked);

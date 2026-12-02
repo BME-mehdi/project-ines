@@ -145,21 +145,16 @@ void Step2ProductWidget::setup_ui() {
         QStringLiteral("Osmolalité"),
         QStringLiteral("N° Lot"),
         QStringLiteral("Péremption"),
-        QStringLiteral("Statut stock PCT")
+        QStringLiteral("Stock")
     });
     table_->setSelectionBehavior(QAbstractItemView::SelectRows);
     table_->setSelectionMode(QAbstractItemView::SingleSelection);
     table_->setEditTriggers(QAbstractItemView::NoEditTriggers);
     table_->setAlternatingRowColors(true);
     table_->verticalHeader()->setVisible(false);
-    table_->horizontalHeader()->setSectionResizeMode(0, QHeaderView::Stretch);
-    table_->horizontalHeader()->setSectionResizeMode(1, QHeaderView::ResizeToContents);
-    table_->horizontalHeader()->setSectionResizeMode(2, QHeaderView::ResizeToContents);
-    table_->horizontalHeader()->setSectionResizeMode(3, QHeaderView::ResizeToContents);
-    table_->horizontalHeader()->setSectionResizeMode(4, QHeaderView::ResizeToContents);
-    table_->horizontalHeader()->setSectionResizeMode(5, QHeaderView::ResizeToContents);
-    table_->horizontalHeader()->setSectionResizeMode(6, QHeaderView::ResizeToContents);
-    table_->horizontalHeader()->setSectionResizeMode(7, QHeaderView::ResizeToContents);
+    // Product name is what the doctor reads first: never elide it; the last column takes the slack.
+    table_->horizontalHeader()->setSectionResizeMode(QHeaderView::ResizeToContents);
+    table_->horizontalHeader()->setStretchLastSection(true);
     table_->setStyleSheet(QStringLiteral(
         "QTableWidget { background-color: #ffffff; border: 1px solid #d4dfec; border-radius: 8px; "
         "gridline-color: #edf2f7; font-size: 12px; }"

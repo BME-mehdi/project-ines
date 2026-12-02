@@ -296,7 +296,7 @@ async function build() {
       section: S.cas, title: "2 · Produit : basse osmolalité, 350 mg I/mL", keys: ["CIRTACI-REIN-2.4", "DKHIL-2026", "PCT-ANMPS"], extra: "Capture, cas synthétique Q4",
       notes: "Deuxième étape : le produit. L'application présente le catalogue des produits enregistrés en Tunisie, avec la molécule, la concentration, l'osmolalité, le lot et la date de péremption. Pour Monsieur Mongi, l'Omnipaque 350 est retenu : de l'iohexol, de basse osmolalité, à 350 milligrammes d'iode par millilitre, ce qu'exigent les protocoles cérébraux. Le produit de haute osmolalité de la liste, surligné en rouge, serait bloqué : le CIRTACI rappelle qu'on ne les utilise plus. Le groupe de molécules est affiché, car il sert pour les allergies croisées. Le lot choisi est repris automatiquement dans la traçabilité, ce qui évite une ressaisie à la fin.",
     });
-    await shot(s, "Q4_2_produit.png", [36, 265, 1885, 765], { x: M, y: 1.5, w: CW, h: 4.3, alt: "Mongi : catalogue produits, Omnipaque 350 sélectionné" });
+    await shot(s, "Q4_2_produit.png", [36, 265, 1435, 765], { x: M, y: 1.5, w: CW, h: 4.3, alt: "Mongi : catalogue produits, Omnipaque 350 sélectionné" });
     bar(s, "Omnipaque 350 choisi · haute osmolalité bloquée");
   }
 

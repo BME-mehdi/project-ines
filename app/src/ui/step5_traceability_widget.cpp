@@ -360,7 +360,7 @@ void Step5TraceabilityWidget::setup_ui() {
     actions_bar->setContentsMargins(4, 4, 4, 4);
     actions_bar->setSpacing(8);
 
-    save_btn_ = new QPushButton(QStringLiteral("Enregistrer Traçabilité"), this);
+    save_btn_ = new QPushButton(QStringLiteral("Clore l'injection"), this);
     save_btn_->setStyleSheet(
         QStringLiteral("QPushButton { background: #15803D; color: white; font-weight: 600; padding: 7px 14px; border-radius: 4px; }"
                        "QPushButton:hover { background: #166534; }"));
@@ -1105,7 +1105,7 @@ void Step5TraceabilityWidget::on_export_pdf() {
         "</body></html>")
         .arg(QDateTime::currentDateTime().toString(QStringLiteral("dd/MM/yyyy HH:mm")),
              esc(snap.id.empty() ? "NON_ATTRIBUE" : snap.id),
-             QString::fromStdString(ines::domain::to_string(snap.statut)),
+             QString::fromStdString(ines::domain::libelle(snap.statut)),
              snap.urgence_vitale ? QStringLiteral("OUI") : QStringLiteral("Non"),
              esc(pat.identifiant_patient),
              esc(pat.nom_complet),

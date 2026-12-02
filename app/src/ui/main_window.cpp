@@ -180,12 +180,12 @@ void MainWindow::setup_ui() {
             this, &MainWindow::on_patient_combo_changed);
     top_layout->addWidget(patient_combo_);
 
-    new_exam_btn_ = new QPushButton(QStringLiteral("Nouvel examen"), top_bar);
-    new_exam_btn_->setToolTip(QStringLiteral("Créer un nouvel examen BROUILLON pour le patient sélectionné"));
+    new_exam_btn_ = new QPushButton(QStringLiteral("Nouvelle demande"), top_bar);
+    new_exam_btn_->setToolTip(QStringLiteral("Créer une nouvelle demande d'examen injecté pour le patient sélectionné"));
     connect(new_exam_btn_, &QPushButton::clicked, this, &MainWindow::on_new_exam_clicked);
     top_layout->addWidget(new_exam_btn_);
 
-    status_badge_ = new QLabel(QStringLiteral("BROUILLON"), top_bar);
+    status_badge_ = new QLabel(QStringLiteral("Brouillon"), top_bar);
     top_layout->addWidget(status_badge_);
 
     top_layout->addStretch();
@@ -214,11 +214,11 @@ void MainWindow::setup_ui() {
     auto* stepper_bar = new QHBoxLayout();
     stepper_bar->setSpacing(6);
     const std::array<QString, 5> step_titles = {
-        QStringLiteral("1. Patient && Clinique"),
-        QStringLiteral("2. Produit de contraste"),
-        QStringLiteral("3. Protocole d'injection"),
-        QStringLiteral("4. Vérification CDSS && Signature"),
-        QStringLiteral("5. Traçabilité && Surveillance")
+        QStringLiteral("1. Patient"),
+        QStringLiteral("2. Produit"),
+        QStringLiteral("3. Protocole"),
+        QStringLiteral("4. Vérification et signature"),
+        QStringLiteral("5. Injection et suivi")
     };
 
     for (int i = 0; i < 5; ++i) {
@@ -248,10 +248,11 @@ void MainWindow::setup_ui() {
 
     // Bottom navigation bar
     auto* nav_bar = new QHBoxLayout();
-    prev_btn_ = new QPushButton(QStringLiteral("← Étape précédente"), central);
+    prev_btn_ = new QPushButton(QStringLiteral("← Retour"), central);
     next_btn_ = new QPushButton(QStringLiteral("Étape suivante →"), central);
     next_btn_->setStyleSheet(
-        QStringLiteral("background: #0284C7; color: white; font-weight: 600; padding: 6px 16px; border-radius: 5px;"));
+        QStringLiteral("QPushButton { background: #0284C7; color: white; font-weight: 600; padding: 6px 16px; border-radius: 5px; }"
+                       "QPushButton:disabled { background: #CBD5E1; color: #64748B; }"));
     connect(prev_btn_, &QPushButton::clicked, this, &MainWindow::on_prev_step_clicked);
     connect(next_btn_, &QPushButton::clicked, this, &MainWindow::on_next_step_clicked);
     nav_bar->addWidget(prev_btn_);
@@ -597,7 +598,7 @@ void MainWindow::on_validate_and_sign_requested() {
         const QString reason =
             (examen_.statut == ines::domain::StatutExamen::BLOQUE)
                 ? QStringLiteral("Des règles BLOQUANTES non résolues empêchent la validation de l'examen.")
-                : QStringLiteral("Veuillez acquitter tous les avertissements avec un motif clinique avant de signer.");
+                : QStringLiteral("Pour chaque avertissement maintenu, cochez « Maintenir malgré l'alerte » et écrivez un motif avant de signer.");
         QMessageBox::warning(this, QStringLiteral("Validation impossible"), reason);
         return;
     }
@@ -698,18 +699,18 @@ void MainWindow::on_save_traceability_requested() {
     if (has_incident) {
         QMessageBox::warning(
             this, QStringLiteral("Traçabilité enregistrée — Alerte CNPV (R-TRA-02)"),
-            QStringLiteral("Injection clôturée (INJECTE).\nUn incident a été signalé : pensez à exporter le bundle FHIR R4 / fiche CNPV."));
+            QStringLiteral("Injection clôturée.\nUn incident a été signalé : pensez à exporter le bundle FHIR R4 / fiche CNPV."));
     } else {
         QMessageBox::information(
             this, QStringLiteral("Traçabilité enregistrée"),
-            QStringLiteral("Données d'injection et surveillance enregistrées. Statut : INJECTE."));
+            QStringLiteral("Données d'injection et surveillance enregistrées. Statut : Injecté."));
     }
 }
 
 void MainWindow::on_save_followup_requested() {
     if (examen_.statut != ines::domain::StatutExamen::INJECTE) {
         QMessageBox::warning(this, QStringLiteral("Suivi post-contraste"),
-                             QStringLiteral("La créatinine de contrôle s'enregistre après l'injection (statut INJECTE)."));
+                             QStringLiteral("La créatinine de contrôle s'enregistre après la clôture de l'injection."));
         return;
     }
     examen_.suivi = step5_->current_suivi();
@@ -801,12 +802,21 @@ void MainWindow::apply_rbac_and_status() {
                                ? QStringLiteral("Ouvrir la console d'administration et l'audit SHA-256")
                                : QStringLiteral("Accès réservé au rôle ADMIN"));
 
-    status_badge_->setText(qstr(ines::domain::to_string(examen_.statut)));
+    status_badge_->setText(qstr(ines::domain::libelle(examen_.statut)));
     status_badge_->setStyleSheet(status_badge_style(examen_.statut));
 
     prev_btn_->setEnabled(current_step_ > 0);
     const bool can_advance = (current_step_ < 3) || (current_step_ == 3 && step5_unlocked);
     next_btn_->setEnabled(can_advance);
+    static const std::array<const char*, 5> next_names = {
+        "le produit", "le protocole", "la vérification", "l'injection et le suivi", ""};
+    if (current_step_ == 3 && !step5_unlocked) {
+        next_btn_->setText(QStringLiteral("Signer d'abord la prescription"));
+    } else {
+        next_btn_->setText(current_step_ < 4
+            ? QStringLiteral("Continuer vers %1 →").arg(QString::fromUtf8(next_names[static_cast<std::size_t>(current_step_)]))
+            : QStringLiteral("Dernière étape"));
+    }
 }
 
 void MainWindow::update_stepper_styles(int active_step) {
@@ -929,6 +939,7 @@ bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QStri
         stack_->setCurrentIndex(i);
         current_step_ = i;
         update_stepper_styles(i);
+        apply_rbac_and_status();  // same nav labels/enablement as real navigation
         QCoreApplication::processEvents();
     };
 

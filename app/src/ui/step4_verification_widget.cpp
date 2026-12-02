@@ -39,9 +39,9 @@ int severity_rank(NiveauAlerte niveau) {
 
 QString cds_badge_text(NiveauAlerte niveau) {
     switch (niveau) {
-        case NiveauAlerte::BLOQUANTE:     return QStringLiteral("BLOQUANTE · CRITICAL");
-        case NiveauAlerte::AVERTISSEMENT: return QStringLiteral("AVERTISSEMENT · WARNING");
-        case NiveauAlerte::INFORMATION:   return QStringLiteral("INFORMATION · INFO");
+        case NiveauAlerte::BLOQUANTE:     return QStringLiteral("BLOQUANTE");
+        case NiveauAlerte::AVERTISSEMENT: return QStringLiteral("AVERTISSEMENT");
+        case NiveauAlerte::INFORMATION:   return QStringLiteral("INFORMATION");
     }
     return QStringLiteral("INFO");
 }
@@ -97,7 +97,7 @@ void Step4VerificationWidget::setup_ui() {
     root_layout->setSpacing(10);
 
     auto* title_label = new QLabel(
-        QStringLiteral("Étape 4 — Vérification clinique CDS Hooks & validation médicale"),
+        QStringLiteral("Étape 4 — Vérification et signature"),
         this);
     title_label->setStyleSheet(QStringLiteral("font-size: 16px; font-weight: 700; color: #0F172A;"));
     root_layout->addWidget(title_label);
@@ -160,10 +160,10 @@ void Step4VerificationWidget::setup_ui() {
     auto* footer_layout = new QHBoxLayout();
     footer_layout->setSpacing(10);
 
-    back_button_ = new QPushButton(QStringLiteral("← Corriger Protocole"), this);
+    back_button_ = new QPushButton(QStringLiteral("← Modifier le protocole"), this);
     back_button_->setMinimumHeight(38);
 
-    validate_button_ = new QPushButton(QStringLiteral("Valider et signer la prescription"), this);
+    validate_button_ = new QPushButton(QStringLiteral("Signer la prescription"), this);
     validate_button_->setMinimumHeight(38);
     validate_button_->setStyleSheet(
         QStringLiteral("QPushButton { background-color: #059669; color: #FFFFFF; font-weight: 700; "
@@ -443,17 +443,17 @@ QWidget* Step4VerificationWidget::create_alert_card(std::size_t eval_index) {
         auto* ack_row = new QHBoxLayout();
         ack_row->setSpacing(8);
 
-        auto* cb = new QCheckBox(QStringLiteral("Acquitter"), card);
+        auto* cb = new QCheckBox(QStringLiteral("Maintenir malgré l'alerte"), card);
         cb->setChecked(ev.acquittee);
         cb->setEnabled(is_active_physician);
         cb->setStyleSheet(QStringLiteral("font-weight: 600; color: #92400E;"));
         if (!is_active_physician) {
-            cb->setToolTip(QStringLiteral("Acquittement réservé à un médecin prescripteur actif."));
+            cb->setToolTip(QStringLiteral("Réservé à un médecin prescripteur actif."));
         }
 
         auto* edit = new QLineEdit(card);
         edit->setPlaceholderText(
-            QStringLiteral("Justification obligatoire pour acquittement (R-TUN-03 / Décret 93-1155)..."));
+            QStringLiteral("Motif obligatoire (Décret 93-1155) — ex. bénéfice/risque validé, plan de prévention prescrit"));
         edit->setText(QString::fromStdString(ev.motif_acquittement));
         edit->setEnabled(is_active_physician);
 
@@ -572,7 +572,7 @@ void Step4VerificationWidget::update_summary_header() {
             : QStringLiteral("BLOQUANTE : %1").arg(blocking_total));
     warning_badge_label_->setText(
         warning_total > 0
-            ? QStringLiteral("AVERTISSEMENT : %1 (%2 acquittée(s))").arg(warning_total).arg(warning_ack)
+            ? QStringLiteral("AVERTISSEMENT : %1 (%2 maintenu(s) avec motif)").arg(warning_total).arg(warning_ack)
             : QStringLiteral("AVERTISSEMENT : 0"));
     info_badge_label_->setText(QStringLiteral("INFORMATION : %1").arg(info_total));
 
@@ -581,16 +581,16 @@ void Step4VerificationWidget::update_summary_header() {
 
     if (rules_ok && user_ok) {
         readiness_label_->setText(
-            QStringLiteral("Prêt pour validation et signature électronique par Dr %1.")
+            QStringLiteral("Prêt à signer par Dr %1.")
                 .arg(QString::fromStdString(current_user_.nom)));
     } else if (!rules_ok) {
         readiness_label_->setText(
-            QStringLiteral("Validation bloquée : résoudre les règles bloquantes et acquitter "
-                           "tous les avertissements avec justification écrite (Décret 93-1155)."));
+            QStringLiteral("Signature impossible : corriger les alertes bloquantes et, pour chaque "
+                           "avertissement maintenu, écrire un motif (Décret 93-1155)."));
     } else {
         readiness_label_->setText(
-            QStringLiteral("Validation médicale requise : seul un médecin actif (Role::MEDECIN) "
-                           "peut signer la prescription (utilisateur actuel : %1 — %2).")
+            QStringLiteral("Signature réservée à un médecin actif "
+                           "(utilisateur actuel : %1 — %2).")
                 .arg(QString::fromStdString(current_user_.nom),
                      QString::fromStdString(ines::domain::to_string(current_user_.role))));
     }

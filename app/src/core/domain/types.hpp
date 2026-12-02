@@ -310,6 +310,21 @@ inline std::string to_string(StatutExamen s) {
     return "BROUILLON";
 }
 
+// User-facing French label (badges, PDF). to_string() stays the storage/FHIR code.
+inline std::string libelle(StatutExamen s) {
+    switch (s) {
+        case StatutExamen::BROUILLON: return "Brouillon";
+        case StatutExamen::A_VERIFIER: return "À vérifier";
+        case StatutExamen::BLOQUE: return "Bloqué";
+        case StatutExamen::A_VALIDER: return "À signer";
+        case StatutExamen::VALIDE: return "Signé";
+        case StatutExamen::INJECTE: return "Injecté";
+        case StatutExamen::ARCHIVE: return "Archivé";
+        case StatutExamen::ANNULE: return "Annulé";
+    }
+    return "Brouillon";
+}
+
 inline std::string to_string(NiveauAlerte n) {
     switch (n) {
         case NiveauAlerte::INFORMATION: return "INFORMATION";

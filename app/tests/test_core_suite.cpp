@@ -849,3 +849,16 @@ TEST(FhirAndAiIntegrationTests, FhirBundleCdsHooksAndCnpvExports) {
 }
 
 } // namespace
+
+// GUI step 1: user-facing status labels are French and distinct from the storage codes.
+TEST(DomainLabelTests, StatutLibelleIsFrenchAndKeepsStorageCode) {
+    using ines::domain::StatutExamen;
+    EXPECT_EQ(ines::domain::libelle(StatutExamen::A_VALIDER), "À signer");
+    EXPECT_EQ(ines::domain::libelle(StatutExamen::VALIDE), "Signé");
+    EXPECT_EQ(ines::domain::libelle(StatutExamen::INJECTE), "Injecté");
+    EXPECT_EQ(ines::domain::to_string(StatutExamen::INJECTE), "INJECTE");  // storage/FHIR unchanged
+    for (auto s : {StatutExamen::BROUILLON, StatutExamen::A_VERIFIER, StatutExamen::BLOQUE, StatutExamen::A_VALIDER,
+                   StatutExamen::VALIDE, StatutExamen::INJECTE, StatutExamen::ARCHIVE, StatutExamen::ANNULE}) {
+        EXPECT_NE(ines::domain::libelle(s), ines::domain::to_string(s));
+    }
+}

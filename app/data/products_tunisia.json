@@ -1,0 +1,202 @@
+[
+  {
+    "id": "OMNIPAQUE_350",
+    "nom": "Omnipaque 350",
+    "molecule": "iohexol",
+    "epitope_group": "GROUP_A",
+    "concentration_mg_i_ml": 350.0,
+    "osmolalite_mosm_kg": 780.0,
+    "osmolalite_classe": "LOW",
+    "volume_flacon_ml": 50,
+    "code_pct": "PCT-V08AB02-350",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-OMN350-2604A",
+    "date_peremption_iso": "2028-06-30",
+    "lot": {
+      "id": "LOT-OMNIPAQUE-350",
+      "numero_lot": "LOT-OMN350-2604A",
+      "date_peremption_iso": "2028-06-30",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "MEDISCAN_350",
+    "nom": "Mediscan 350 (MédiS)",
+    "molecule": "iohexol",
+    "epitope_group": "GROUP_A",
+    "concentration_mg_i_ml": 350.0,
+    "osmolalite_mosm_kg": 780.0,
+    "osmolalite_classe": "LOW",
+    "volume_flacon_ml": 50,
+    "code_pct": "PCT-V08AB02-350-TN",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-MDS350-2608B",
+    "date_peremption_iso": "2028-08-31",
+    "lot": {
+      "id": "LOT-MEDISCAN-350",
+      "numero_lot": "LOT-MDS350-2608B",
+      "date_peremption_iso": "2028-08-31",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "MEDISCAN_300",
+    "nom": "Mediscan 300 (MédiS)",
+    "molecule": "iohexol",
+    "epitope_group": "GROUP_A",
+    "concentration_mg_i_ml": 300.0,
+    "osmolalite_mosm_kg": 672.0,
+    "osmolalite_classe": "LOW",
+    "volume_flacon_ml": 50,
+    "code_pct": "PCT-V08AB02-300-TN",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-MDS300-2607C",
+    "date_peremption_iso": "2028-07-31",
+    "lot": {
+      "id": "LOT-MEDISCAN-300",
+      "numero_lot": "LOT-MDS300-2607C",
+      "date_peremption_iso": "2028-07-31",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "IOMERON_350",
+    "nom": "Iomeron 350",
+    "molecule": "iomeprol",
+    "epitope_group": "GROUP_A",
+    "concentration_mg_i_ml": 350.0,
+    "osmolalite_mosm_kg": 618.0,
+    "osmolalite_classe": "LOW",
+    "volume_flacon_ml": 100,
+    "code_pct": "PCT-V08AB10-350",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-IOM350-2605D",
+    "date_peremption_iso": "2028-05-31",
+    "lot": {
+      "id": "LOT-IOMERON-350",
+      "numero_lot": "LOT-IOM350-2605D",
+      "date_peremption_iso": "2028-05-31",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "IOMERON_400",
+    "nom": "Iomeron 400",
+    "molecule": "iomeprol",
+    "epitope_group": "GROUP_A",
+    "concentration_mg_i_ml": 400.0,
+    "osmolalite_mosm_kg": 726.0,
+    "osmolalite_classe": "LOW",
+    "volume_flacon_ml": 100,
+    "code_pct": "PCT-V08AB10-400",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-IOM400-2609E",
+    "date_peremption_iso": "2028-09-30",
+    "lot": {
+      "id": "LOT-IOMERON-400",
+      "numero_lot": "LOT-IOM400-2609E",
+      "date_peremption_iso": "2028-09-30",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "IOPAMIRON_370",
+    "nom": "Iopamiron 370",
+    "molecule": "iopamidol",
+    "epitope_group": "GROUP_A",
+    "concentration_mg_i_ml": 370.0,
+    "osmolalite_mosm_kg": 796.0,
+    "osmolalite_classe": "LOW",
+    "volume_flacon_ml": 100,
+    "code_pct": "PCT-V08AB04-370",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-IOP370-2610F",
+    "date_peremption_iso": "2028-10-31",
+    "lot": {
+      "id": "LOT-IOPAMIRON-370",
+      "numero_lot": "LOT-IOP370-2610F",
+      "date_peremption_iso": "2028-10-31",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "ULTRAVIST_370",
+    "nom": "Ultravist 370",
+    "molecule": "iopromide",
+    "epitope_group": "GROUP_A",
+    "concentration_mg_i_ml": 370.0,
+    "osmolalite_mosm_kg": 774.0,
+    "osmolalite_classe": "LOW",
+    "volume_flacon_ml": 100,
+    "code_pct": "PCT-V08AB05-370",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-ULT370-2611G",
+    "date_peremption_iso": "2028-11-30",
+    "lot": {
+      "id": "LOT-ULTRAVIST-370",
+      "numero_lot": "LOT-ULT370-2611G",
+      "date_peremption_iso": "2028-11-30",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "VISIPAQUE_320",
+    "nom": "Visipaque 320",
+    "molecule": "iodixanol",
+    "epitope_group": "GROUP_A",
+    "concentration_mg_i_ml": 320.0,
+    "osmolalite_mosm_kg": 290.0,
+    "osmolalite_classe": "ISO",
+    "volume_flacon_ml": 100,
+    "code_pct": "PCT-V08AB09-320",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-VIS320-2612H",
+    "date_peremption_iso": "2028-12-31",
+    "lot": {
+      "id": "LOT-VISIPAQUE-320",
+      "numero_lot": "LOT-VIS320-2612H",
+      "date_peremption_iso": "2028-12-31",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "XENETIX_350",
+    "nom": "Xenetix 350",
+    "molecule": "iobitridol",
+    "epitope_group": "GROUP_B",
+    "concentration_mg_i_ml": 350.0,
+    "osmolalite_mosm_kg": 915.0,
+    "osmolalite_classe": "LOW",
+    "volume_flacon_ml": 100,
+    "code_pct": "PCT-V08AB11-350",
+    "en_stock_tunisie": true,
+    "numero_lot": "LOT-XEN350-2603J",
+    "date_peremption_iso": "2028-03-31",
+    "lot": {
+      "id": "LOT-XENETIX-350",
+      "numero_lot": "LOT-XEN350-2603J",
+      "date_peremption_iso": "2028-03-31",
+      "en_stock": true
+    }
+  },
+  {
+    "id": "TELEBRIX_350",
+    "nom": "Telebrix 350 (LegacyTest)",
+    "molecule": "ioxitalamate",
+    "epitope_group": "OTHER",
+    "concentration_mg_i_ml": 350.0,
+    "osmolalite_mosm_kg": 2130.0,
+    "osmolalite_classe": "HIGH",
+    "volume_flacon_ml": 50,
+    "code_pct": "PCT-V08AA05-350",
+    "en_stock_tunisie": false,
+    "numero_lot": "LOT-TEL350-2501K",
+    "date_peremption_iso": "2027-01-31",
+    "lot": {
+      "id": "LOT-TELEBRIX-350",
+      "numero_lot": "LOT-TEL350-2501K",
+      "date_peremption_iso": "2027-01-31",
+      "en_stock": false
+    }
+  }
+]

@@ -1,0 +1,201 @@
+#include <QApplication>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
+#include <QMessageBox>
+#include <QStandardPaths>
+#include <QStringList>
+
+#include <exception>
+#include <optional>
+#include <string>
+#include <type_traits>
+
+#include "core/domain/types.hpp"
+#include "core/storage/database.hpp"
+#include "ui/login_dialog.hpp"
+#include "ui/main_window.hpp"
+
+namespace {
+
+template <typename T>
+std::optional<ines::domain::Utilisateur> extract_optional_user(const T& val) {
+    if constexpr (std::is_same_v<std::decay_t<T>, ines::domain::Utilisateur>) {
+        if (val.id.empty()) {
+            return std::nullopt;
+        }
+        return val;
+    } else {
+        return val;
+    }
+}
+
+std::string resolve_runtime_data_dir() {
+    const QString app_dir = QCoreApplication::applicationDirPath();
+    const QStringList candidates = {
+        app_dir + QStringLiteral("/data"),
+        app_dir + QStringLiteral("/../data"),
+        QStringLiteral("/home/mehdi/Documents/project-ines/app/data")
+    };
+
+    for (const QString& candidate : candidates) {
+        const QDir dir(candidate);
+        if (dir.exists() && QFileInfo::exists(dir.filePath(QStringLiteral("products_tunisia.json")))) {
+            return dir.absolutePath().toStdString();
+        }
+    }
+
+    for (const QString& candidate : candidates) {
+        const QDir dir(candidate);
+        if (dir.exists()) {
+            return dir.absolutePath().toStdString();
+        }
+    }
+
+    return "/home/mehdi/Documents/project-ines/app/data";
+}
+
+QString clinical_light_stylesheet() {
+    return QStringLiteral(R"(
+        QMainWindow, QDialog, QWidget {
+            background-color: #F4F7FA;
+            color: #0F172A;
+            font-family: "Segoe UI", "Inter", "Noto Sans", sans-serif;
+            font-size: 13px;
+        }
+        QGroupBox {
+            background-color: #FFFFFF;
+            border: 1px solid #CBD5E1;
+            border-radius: 8px;
+            margin-top: 12px;
+            padding: 10px;
+            font-weight: 600;
+            color: #0F2942;
+        }
+        QGroupBox::title {
+            subcontrol-origin: margin;
+            left: 12px;
+            padding: 0 6px;
+            background-color: #FFFFFF;
+        }
+        QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit, QTextEdit, QPlainTextEdit {
+            background-color: #FFFFFF;
+            color: #0F172A;
+            border: 1px solid #CBD5E1;
+            border-radius: 5px;
+            padding: 4px 8px;
+        }
+        QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus {
+            border: 1px solid #0284C7;
+        }
+        QLineEdit:read-only, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled {
+            background-color: #F1F5F9;
+            color: #475569;
+        }
+        QPushButton {
+            background-color: #FFFFFF;
+            color: #0F2942;
+            border: 1px solid #CBD5E1;
+            border-radius: 5px;
+            padding: 5px 12px;
+            font-weight: 500;
+        }
+        QPushButton:hover {
+            background-color: #E2E8F0;
+        }
+        QPushButton:disabled {
+            background-color: #F1F5F9;
+            color: #94A3B8;
+            border-color: #E2E8F0;
+        }
+        QTableWidget {
+            background-color: #FFFFFF;
+            alternate-background-color: #F8FAFC;
+            gridline-color: #E2E8F0;
+            border: 1px solid #CBD5E1;
+            border-radius: 6px;
+        }
+        QHeaderView::section {
+            background-color: #E2E8F0;
+            color: #0F2942;
+            font-weight: 600;
+            padding: 5px 8px;
+            border: none;
+            border-right: 1px solid #CBD5E1;
+            border-bottom: 1px solid #CBD5E1;
+        }
+        QTabWidget::pane {
+            border: 1px solid #CBD5E1;
+            background-color: #FFFFFF;
+            border-radius: 6px;
+        }
+        QTabBar::tab {
+            background-color: #E2E8F0;
+            color: #334155;
+            padding: 7px 14px;
+            border-top-left-radius: 6px;
+            border-top-right-radius: 6px;
+            margin-right: 2px;
+            font-weight: 600;
+        }
+        QTabBar::tab:selected {
+            background-color: #FFFFFF;
+            color: #0284C7;
+        }
+    )");
+}
+
+} // namespace
+
+int main(int argc, char* argv[]) {
+    QApplication app(argc, argv);
+    QCoreApplication::setOrganizationName(QStringLiteral("INES-Tunisia"));
+    QCoreApplication::setApplicationName(QStringLiteral("InesContrastCDSS"));
+    QCoreApplication::setApplicationVersion(QStringLiteral("1.0.0"));
+
+    app.setStyle(QStringLiteral("Fusion"));
+    app.setStyleSheet(clinical_light_stylesheet());
+
+    const std::string data_dir = resolve_runtime_data_dir();
+
+    QString app_data_dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    if (app_data_dir.isEmpty()) {
+        app_data_dir = QCoreApplication::applicationDirPath();
+    }
+    QDir().mkpath(app_data_dir);
+    const std::string db_path =
+        QDir(app_data_dir).filePath(QStringLiteral("ines_tunisia.sqlite")).toStdString();
+
+    try {
+        ines::storage::Database db(db_path);
+        db.seed_defaults(data_dir + "/products_tunisia.json");
+
+        while (true) {
+            ines::ui::LoginDialog login_dlg(db);
+            if (login_dlg.exec() != QDialog::Accepted) {
+                break;
+            }
+
+            const auto auth_user = extract_optional_user(login_dlg.authenticated_user());
+            if (!auth_user.has_value() || !auth_user->actif) {
+                continue;
+            }
+
+            ines::ui::MainWindow main_win(db, *auth_user, data_dir);
+            main_win.show();
+            app.exec();
+
+            if (!main_win.is_logout_requested()) {
+                break;
+            }
+        }
+    } catch (const std::exception& ex) {
+        QMessageBox::critical(
+            nullptr, QStringLiteral("Erreur critique d'initialisation"),
+            QStringLiteral("Impossible d'ouvrir ou d'initialiser la base SQLite :\n%1")
+                .arg(QString::fromUtf8(ex.what())));
+        return 1;
+    }
+
+    return 0;
+}

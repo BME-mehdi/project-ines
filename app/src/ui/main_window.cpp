@@ -1,0 +1,825 @@
+#include "ui/main_window.hpp"
+
+#include <QComboBox>
+#include <QDate>
+#include <QDateTime>
+#include <QFile>
+#include <QFileDialog>
+#include <QFrame>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QUuid>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <optional>
+#include <type_traits>
+
+#include "core/interop/fhir_exporter.hpp"
+#include "core/math/clinical_math.hpp"
+#include "ui/admin_panel_widget.hpp"
+#include "ui/step1_patient_widget.hpp"
+#include "ui/step2_product_widget.hpp"
+#include "ui/ui_helpers.hpp"
+#include "ui/step3_protocol_widget.hpp"
+#include "ui/step4_verification_widget.hpp"
+#include "ui/step5_traceability_widget.hpp"
+
+namespace ines::ui {
+
+namespace {
+
+QString qstr(const std::string& s) {
+    return QString::fromStdString(s);
+}
+
+std::string short_uuid() {
+    return QUuid::createUuid().toString(QUuid::WithoutBraces).left(8).toUpper().toStdString();
+}
+
+template <typename T>
+std::optional<ines::domain::ProduitContraste> extract_optional_product(const T& val) {
+    if constexpr (std::is_same_v<std::decay_t<T>, ines::domain::ProduitContraste>) {
+        if (val.id.empty()) {
+            return std::nullopt;
+        }
+        return val;
+    } else {
+        return val;
+    }
+}
+
+template <typename T>
+ines::domain::Injection extract_injection(const T& val) {
+    if constexpr (std::is_same_v<std::decay_t<T>, ines::domain::Injection>) {
+        return val;
+    } else {
+        return val.value_or(ines::domain::Injection{});
+    }
+}
+
+bool is_blocking_unresolved(const ines::domain::Examen& examen,
+                            const ines::domain::EvaluationRegle& ev) {
+    if (ev.niveau != ines::domain::NiveauAlerte::BLOQUANTE) {
+        return false;
+    }
+    if (ev.overridable != ines::domain::OverridablePolicy::VITAL_EMERGENCY_ONLY) {
+        return true;
+    }
+    const bool overridden =
+        examen.urgence_vitale && (ev.derogation || ev.acquittee) && !ev.motif_acquittement.empty();
+    return !overridden;
+}
+
+QString status_badge_style(ines::domain::StatutExamen st) {
+    switch (st) {
+        case ines::domain::StatutExamen::BLOQUE:
+            return QStringLiteral(
+                "background: #FEE2E2; color: #991B1B; border: 1px solid #FCA5A5; "
+                "padding: 5px 12px; border-radius: 12px; font-weight: 700;");
+        case ines::domain::StatutExamen::A_VALIDER:
+            return QStringLiteral(
+                "background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; "
+                "padding: 5px 12px; border-radius: 12px; font-weight: 700;");
+        case ines::domain::StatutExamen::VALIDE:
+            return QStringLiteral(
+                "background: #DCFCE7; color: #166534; border: 1px solid #86EFAC; "
+                "padding: 5px 12px; border-radius: 12px; font-weight: 700;");
+        case ines::domain::StatutExamen::INJECTE:
+            return QStringLiteral(
+                "background: #DBEAFE; color: #1E40AF; border: 1px solid #93C5FD; "
+                "padding: 5px 12px; border-radius: 12px; font-weight: 700;");
+        default:
+            return QStringLiteral(
+                "background: #E2E8F0; color: #334155; border: 1px solid #CBD5E1; "
+                "padding: 5px 12px; border-radius: 12px; font-weight: 700;");
+    }
+}
+
+} // namespace
+
+MainWindow::MainWindow(ines::storage::Database& db,
+                       const ines::domain::Utilisateur& user,
+                       const std::string& data_dir,
+                       QWidget* parent)
+    : QMainWindow(parent),
+      db_(db),
+      user_(user),
+      data_dir_(data_dir) {
+    setWindowTitle(QStringLiteral("INES Contrast CDSS — Aide à la Décision Produits de Contraste (Tunisie)"));
+    resize(1340, 860);
+
+    if (!data_dir_.empty()) {
+        rules_engine_.load_from_json(data_dir_ + "/rules.json");
+        protocols_ = ines::math::load_protocols_from_json(data_dir_ + "/protocols.json");
+    } else {
+        protocols_ = ines::math::default_protocols();
+    }
+
+    products_ = db_.list_products();
+    patients_ = db_.list_patients();
+
+    setup_ui();
+
+    step2_->set_products(products_);
+    step3_->set_available_protocols(protocols_);
+
+    reload_patient_combo();
+    if (!patients_.empty()) {
+        load_patient_or_new(patients_.front().id);
+    } else {
+        load_patient_or_new("__NEW__");
+    }
+}
+
+void MainWindow::setup_ui() {
+    auto* central = new QWidget(this);
+    auto* root = new QVBoxLayout(central);
+    root->setContentsMargins(12, 10, 12, 10);
+    root->setSpacing(10);
+
+    // Top bar
+    auto* top_bar = new QFrame(central);
+    top_bar->setObjectName(QStringLiteral("topBar"));
+    top_bar->setStyleSheet(
+        QStringLiteral("#topBar { background: #0F2942; border-radius: 8px; padding: 6px; }"));
+    auto* top_layout = new QHBoxLayout(top_bar);
+    top_layout->setContentsMargins(10, 6, 10, 6);
+    top_layout->setSpacing(8);
+
+    user_badge_ = new QLabel(
+        QStringLiteral("%1 (%2)")
+            .arg(qstr(user_.nom), qstr(ines::domain::to_string(user_.role))),
+        top_bar);
+    user_badge_->setStyleSheet(
+        QStringLiteral("background: #1E3A5F; color: #F8FAFC; padding: 5px 10px; "
+                       "border-radius: 10px; font-weight: 600;"));
+    top_layout->addWidget(user_badge_);
+
+    auto* pat_lbl = new QLabel(QStringLiteral("Patient :"), top_bar);
+    pat_lbl->setStyleSheet(QStringLiteral("color: #E2E8F0; font-weight: 600;"));
+    top_layout->addWidget(pat_lbl);
+
+    patient_combo_ = new QComboBox(top_bar);
+    patient_combo_->setMinimumWidth(250);
+    connect(patient_combo_, qOverload<int>(&QComboBox::currentIndexChanged),
+            this, &MainWindow::on_patient_combo_changed);
+    top_layout->addWidget(patient_combo_);
+
+    new_exam_btn_ = new QPushButton(QStringLiteral("Nouvel examen"), top_bar);
+    new_exam_btn_->setToolTip(QStringLiteral("Créer un nouvel examen BROUILLON pour le patient sélectionné"));
+    connect(new_exam_btn_, &QPushButton::clicked, this, &MainWindow::on_new_exam_clicked);
+    top_layout->addWidget(new_exam_btn_);
+
+    status_badge_ = new QLabel(QStringLiteral("BROUILLON"), top_bar);
+    top_layout->addWidget(status_badge_);
+
+    top_layout->addStretch();
+
+    export_cds_btn_ = new QPushButton(QStringLiteral("Exporter CDS Hooks (.json)"), top_bar);
+    connect(export_cds_btn_, &QPushButton::clicked, this, &MainWindow::on_export_cds_hooks_clicked);
+    top_layout->addWidget(export_cds_btn_);
+
+    export_fhir_btn_ = new QPushButton(QStringLiteral("Exporter FHIR R4 (.json)"), top_bar);
+    connect(export_fhir_btn_, &QPushButton::clicked, this, &MainWindow::on_export_fhir_r4_clicked);
+    top_layout->addWidget(export_fhir_btn_);
+
+    admin_btn_ = new QPushButton(QStringLiteral("Administration & Audit"), top_bar);
+    connect(admin_btn_, &QPushButton::clicked, this, &MainWindow::on_open_admin_clicked);
+    top_layout->addWidget(admin_btn_);
+
+    logout_btn_ = new QPushButton(QStringLiteral("Déconnexion"), top_bar);
+    logout_btn_->setStyleSheet(
+        QStringLiteral("background: #B91C1C; color: white; font-weight: 600; padding: 5px 10px; border-radius: 5px;"));
+    connect(logout_btn_, &QPushButton::clicked, this, &MainWindow::on_logout_clicked);
+    top_layout->addWidget(logout_btn_);
+
+    root->addWidget(top_bar);
+
+    // 5-step stepper bar
+    auto* stepper_bar = new QHBoxLayout();
+    stepper_bar->setSpacing(6);
+    const std::array<QString, 5> step_titles = {
+        QStringLiteral("1. Patient & Clinique"),
+        QStringLiteral("2. Produit de contraste"),
+        QStringLiteral("3. Protocole d'injection"),
+        QStringLiteral("4. Vérification CDSS & Signature"),
+        QStringLiteral("5. Traçabilité & Surveillance")
+    };
+
+    for (int i = 0; i < 5; ++i) {
+        auto* btn = new QPushButton(step_titles[static_cast<std::size_t>(i)], central);
+        btn->setMinimumHeight(36);
+        btn->setCursor(Qt::PointingHandCursor);
+        connect(btn, &QPushButton::clicked, this, [this, i]() { on_step_selected(i); });
+        step_buttons_[static_cast<std::size_t>(i)] = btn;
+        stepper_bar->addWidget(btn, 1);
+    }
+    root->addLayout(stepper_bar);
+
+    // Stacked workflow pages
+    stack_ = new QStackedWidget(central);
+    step1_ = new Step1PatientWidget(stack_);
+    step2_ = new Step2ProductWidget(stack_);
+    step3_ = new Step3ProtocolWidget(stack_);
+    step4_ = new Step4VerificationWidget(stack_);
+    step5_ = new Step5TraceabilityWidget(stack_);
+
+    stack_->addWidget(step1_);
+    stack_->addWidget(step2_);
+    stack_->addWidget(step3_);
+    stack_->addWidget(step4_);
+    stack_->addWidget(step5_);
+    root->addWidget(stack_, 1);
+
+    // Bottom navigation bar
+    auto* nav_bar = new QHBoxLayout();
+    prev_btn_ = new QPushButton(QStringLiteral("← Étape précédente"), central);
+    next_btn_ = new QPushButton(QStringLiteral("Étape suivante →"), central);
+    next_btn_->setStyleSheet(
+        QStringLiteral("background: #0284C7; color: white; font-weight: 600; padding: 6px 16px; border-radius: 5px;"));
+    connect(prev_btn_, &QPushButton::clicked, this, &MainWindow::on_prev_step_clicked);
+    connect(next_btn_, &QPushButton::clicked, this, &MainWindow::on_next_step_clicked);
+    nav_bar->addWidget(prev_btn_);
+    nav_bar->addStretch();
+    nav_bar->addWidget(next_btn_);
+    root->addLayout(nav_bar);
+
+    setCentralWidget(central);
+
+    // Wire step widget signals
+    connect(step1_, &Step1PatientWidget::patient_changed,
+            this, &MainWindow::on_patient_changed);
+    connect(step2_, &Step2ProductWidget::product_selected,
+            this, &MainWindow::on_product_selected);
+    connect(step2_, &Step2ProductWidget::request_switch_to_mri,
+            this, &MainWindow::on_request_switch_to_mri);
+    connect(step3_, &Step3ProtocolWidget::protocol_changed,
+            this, &MainWindow::on_protocol_changed);
+    connect(step4_, &Step4VerificationWidget::evaluations_updated,
+            this, &MainWindow::on_evaluations_updated);
+    connect(step4_, &Step4VerificationWidget::back_to_protocol_requested,
+            this, &MainWindow::on_back_to_protocol_requested);
+    connect(step4_, &Step4VerificationWidget::validate_and_sign_requested,
+            this, &MainWindow::on_validate_and_sign_requested);
+    connect(step5_, &Step5TraceabilityWidget::save_traceability_requested,
+            this, &MainWindow::on_save_traceability_requested);
+
+    update_stepper_styles(0);
+}
+
+void MainWindow::reload_patient_combo(const std::string& select_patient_id) {
+    syncing_ui_ = true;
+    patients_ = db_.list_patients();
+    patient_combo_->clear();
+
+    for (const auto& p : patients_) {
+        const QString label = QStringLiteral("%1 — %2")
+                                  .arg(qstr(p.nom_complet), qstr(p.identifiant_patient));
+        patient_combo_->addItem(label, qstr(p.id));
+    }
+    patient_combo_->addItem(QStringLiteral("+ Nouveau patient"), QStringLiteral("__NEW__"));
+
+    if (!select_patient_id.empty()) {
+        const int idx = patient_combo_->findData(qstr(select_patient_id));
+        if (idx >= 0) {
+            patient_combo_->setCurrentIndex(idx);
+        }
+    }
+    syncing_ui_ = false;
+}
+
+void MainWindow::on_patient_combo_changed(int index) {
+    if (syncing_ui_ || index < 0) {
+        return;
+    }
+    const std::string pid = patient_combo_->itemData(index).toString().toStdString();
+    load_patient_or_new(pid);
+}
+
+void MainWindow::load_patient_or_new(const std::string& patient_id) {
+    if (patient_id == "__NEW__" || patient_id.empty()) {
+        ines::domain::Patient p;
+        p.id = "PAT_" + short_uuid();
+        p.identifiant_patient = "IPP-2026-" + short_uuid().substr(0, 4);
+        p.nom_complet = "";
+        p.age_ans = 55;
+        p.sexe = ines::domain::Sexe::MASCULIN;
+        p.poids_kg = 70.0;
+        p.taille_cm = 170.0;
+        start_fresh_exam_for_patient(p);
+        on_step_selected(0);
+        return;
+    }
+
+    auto it = std::find_if(patients_.begin(), patients_.end(),
+                           [&](const auto& p) { return p.id == patient_id; });
+    if (it == patients_.end()) {
+        return;
+    }
+
+    const auto exams = db_.list_examens();
+    std::optional<ines::domain::Examen> latest_exam;
+    for (auto rit = exams.rbegin(); rit != exams.rend(); ++rit) {
+        if (rit->patient.id == patient_id) {
+            latest_exam = *rit;
+            break;
+        }
+    }
+
+    if (latest_exam.has_value()) {
+        examen_ = *latest_exam;
+        if (examen_.protocole.id.empty()) {
+            examen_.protocole = ines::math::preset_for_type(examen_.type);
+        }
+        load_examen_into_ui();
+        if (user_.role == ines::domain::Role::TECHNICIEN &&
+            (examen_.statut == ines::domain::StatutExamen::VALIDE ||
+             examen_.statut == ines::domain::StatutExamen::INJECTE)) {
+            on_step_selected(4);
+        } else if (examen_.statut == ines::domain::StatutExamen::VALIDE ||
+                   examen_.statut == ines::domain::StatutExamen::INJECTE) {
+            on_step_selected(3);
+        } else {
+            on_step_selected(0);
+        }
+    } else {
+        start_fresh_exam_for_patient(*it);
+        on_step_selected(0);
+    }
+}
+
+void MainWindow::start_fresh_exam_for_patient(const ines::domain::Patient& patient) {
+    examen_ = ines::domain::Examen{};
+    examen_.id = "EXA_" + short_uuid();
+    examen_.date_prevue_iso = today_iso_date();
+    examen_.type = ines::domain::TypeExamen::CTP;
+    examen_.statut = ines::domain::StatutExamen::BROUILLON;
+    examen_.workflow_step = "VERIFICATION";
+    examen_.patient = patient;
+    examen_.protocole = ines::math::preset_for_type(ines::domain::TypeExamen::CTP);
+    load_examen_into_ui();
+}
+
+void MainWindow::on_new_exam_clicked() {
+    if (user_.role != ines::domain::Role::MEDECIN) {
+        return;
+    }
+    sync_from_inputs();
+    persist_current_patient_if_editable();
+    start_fresh_exam_for_patient(examen_.patient);
+    on_step_selected(0);
+}
+
+void MainWindow::load_examen_into_ui() {
+    syncing_ui_ = true;
+    step1_->load_patient(examen_.patient);
+    step1_->set_vital_emergency(examen_.urgence_vitale);
+    step2_->set_context(examen_.patient, examen_.type, examen_.urgence_vitale);
+    step2_->select_product_id(examen_.produit.has_value() ? examen_.produit->id : std::string{});
+    step3_->load_examen_protocol(examen_.protocole, examen_.patient, examen_.produit);
+    step5_->load_examen(examen_);
+    syncing_ui_ = false;
+
+    if (examen_.statut != ines::domain::StatutExamen::VALIDE &&
+        examen_.statut != ines::domain::StatutExamen::INJECTE) {
+        reevaluate_rules();
+    } else {
+        step4_->set_verification_state(examen_, examen_.evaluations, user_);
+        apply_rbac_and_status();
+    }
+}
+
+void MainWindow::sync_from_inputs() {
+    examen_.patient = step1_->current_patient();
+    examen_.urgence_vitale = step1_->is_vital_emergency();
+
+    auto prod = extract_optional_product(step2_->selected_product());
+    if (prod.has_value()) {
+        examen_.produit = prod;
+    }
+
+    examen_.protocole = step3_->current_protocol();
+    examen_.type = examen_.protocole.type_examen;
+}
+
+void MainWindow::persist_current_patient_if_editable() {
+    if (user_.role != ines::domain::Role::MEDECIN || !user_.actif) {
+        return;
+    }
+    if (examen_.statut == ines::domain::StatutExamen::VALIDE ||
+        examen_.statut == ines::domain::StatutExamen::INJECTE) {
+        return;
+    }
+    if (examen_.patient.id.empty() || examen_.patient.nom_complet.empty()) {
+        return;
+    }
+
+    const bool known = std::any_of(
+        patients_.begin(), patients_.end(),
+        [&](const auto& p) { return p.id == examen_.patient.id; });
+    if (!known) {
+        if (db_.save_patient(examen_.patient, user_.id, user_.nom)) {
+            reload_patient_combo(examen_.patient.id);
+        }
+    }
+}
+
+void MainWindow::on_step_selected(int step_index) {
+    if (step_index < 0 || step_index > 4) {
+        return;
+    }
+
+    const bool step5_unlocked =
+        (examen_.statut == ines::domain::StatutExamen::VALIDE ||
+         examen_.statut == ines::domain::StatutExamen::INJECTE);
+    if (step_index == 4 && !step5_unlocked) {
+        QMessageBox::information(
+            this, QStringLiteral("Étape verrouillée"),
+            QStringLiteral("L'étape 5 (Traçabilité & Surveillance) est déverrouillée uniquement après validation médicale (VALIDE)."));
+        return;
+    }
+
+    if (current_step_ == 0 && step_index > 0) {
+        sync_from_inputs();
+        persist_current_patient_if_editable();
+    }
+
+    if (step_index == 1) {
+        sync_from_inputs();
+        step2_->set_context(examen_.patient, examen_.type, examen_.urgence_vitale);
+    } else if (step_index == 2) {
+        sync_from_inputs();
+        syncing_ui_ = true;
+        step3_->load_examen_protocol(examen_.protocole, examen_.patient, examen_.produit);
+        syncing_ui_ = false;
+    } else if (step_index == 3) {
+        sync_from_inputs();
+        reevaluate_rules();
+    } else if (step_index == 4) {
+        step5_->load_examen(examen_);
+    }
+
+    current_step_ = step_index;
+    stack_->setCurrentIndex(step_index);
+    update_stepper_styles(step_index);
+    apply_rbac_and_status();
+}
+
+void MainWindow::on_prev_step_clicked() {
+    if (current_step_ > 0) {
+        on_step_selected(current_step_ - 1);
+    }
+}
+
+void MainWindow::on_next_step_clicked() {
+    if (current_step_ < 4) {
+        on_step_selected(current_step_ + 1);
+    }
+}
+
+void MainWindow::on_patient_changed() {
+    if (syncing_ui_) {
+        return;
+    }
+    examen_.patient = step1_->current_patient();
+    examen_.urgence_vitale = step1_->is_vital_emergency();
+    step2_->set_context(examen_.patient, examen_.type, examen_.urgence_vitale);
+    reevaluate_rules();
+}
+
+void MainWindow::on_product_selected(const std::string& product_id) {
+    if (syncing_ui_) {
+        return;
+    }
+    auto it = std::find_if(products_.begin(), products_.end(),
+                           [&](const auto& p) { return p.id == product_id; });
+    if (it != products_.end()) {
+        examen_.produit = *it;
+    } else {
+        examen_.produit = extract_optional_product(step2_->selected_product());
+    }
+    reevaluate_rules();
+}
+
+void MainWindow::on_request_switch_to_mri() {
+    db_.append_audit(
+        user_.id, user_.nom, "SWITCH_TO_MRI_RECOMMENDED", "EXAMEN", examen_.id,
+        "Orientation vers IRM / alternative non iodée demandée suite à alerte allergie");
+    QMessageBox::information(
+        this, QStringLiteral("Orientation IRM recommandée"),
+        QStringLiteral("Une substitution vers un examen IRM (ou scanner sans injection iodée) "
+                       "a été enregistrée dans le journal d'audit pour ce dossier."));
+}
+
+void MainWindow::on_protocol_changed() {
+    if (syncing_ui_) {
+        return;
+    }
+    examen_.protocole = step3_->current_protocol();
+    examen_.type = examen_.protocole.type_examen;
+    step2_->set_context(examen_.patient, examen_.type, examen_.urgence_vitale);
+    reevaluate_rules();
+}
+
+void MainWindow::on_evaluations_updated() {
+    if (syncing_ui_) {
+        return;
+    }
+    examen_.evaluations = step4_->current_evaluations();
+    if (examen_.statut != ines::domain::StatutExamen::VALIDE &&
+        examen_.statut != ines::domain::StatutExamen::INJECTE) {
+        const bool blocked = std::any_of(
+            examen_.evaluations.begin(), examen_.evaluations.end(),
+            [&](const auto& ev) { return is_blocking_unresolved(examen_, ev); });
+        if (blocked) {
+            examen_.statut = ines::domain::StatutExamen::BLOQUE;
+        } else if (examen_.produit.has_value() || !examen_.evaluations.empty()) {
+            examen_.statut = ines::domain::StatutExamen::A_VALIDER;
+        } else {
+            examen_.statut = ines::domain::StatutExamen::BROUILLON;
+        }
+        apply_rbac_and_status();
+    }
+}
+
+void MainWindow::on_back_to_protocol_requested() {
+    on_step_selected(2);
+}
+
+void MainWindow::on_validate_and_sign_requested() {
+    if (user_.role != ines::domain::Role::MEDECIN || !user_.actif) {
+        QMessageBox::warning(
+            this, QStringLiteral("Autorisation requise (Loi 2000-83)"),
+            QStringLiteral("Seul un médecin actif (rôle MEDECIN) peut valider et signer électroniquement un examen."));
+        return;
+    }
+
+    sync_from_inputs();
+    examen_.evaluations = step4_->current_evaluations();
+    examen_.evaluations = rules_engine_.evaluate(examen_, today_iso_date());
+
+    if (!examen_.patient.id.empty() && !examen_.patient.nom_complet.empty()) {
+        if (db_.save_patient(examen_.patient, user_.id, user_.nom)) {
+            reload_patient_combo(examen_.patient.id);
+        }
+    }
+
+    const std::string now_iso = now_iso_utc();
+    const bool validated = ines::rules::RulesEngine::validate_examen(
+        examen_, examen_.evaluations, user_, now_iso);
+
+    if (!validated) {
+        db_.save_examen(examen_, user_.id, user_.nom);
+        step4_->set_verification_state(examen_, examen_.evaluations, user_);
+        apply_rbac_and_status();
+
+        const QString reason =
+            (examen_.statut == ines::domain::StatutExamen::BLOQUE)
+                ? QStringLiteral("Des règles BLOQUANTES non résolues empêchent la validation de l'examen.")
+                : QStringLiteral("Veuillez acquitter tous les avertissements avec un motif clinique avant de signer.");
+        QMessageBox::warning(this, QStringLiteral("Validation impossible"), reason);
+        return;
+    }
+
+    const std::string sig_payload =
+        examen_.id + "|" + examen_.patient.id + "|" +
+        (examen_.produit.has_value() ? examen_.produit->id : std::string("NONE")) + "|" +
+        examen_.protocole.id + "|" + examen_.medecin_prescripteur_id + "|" +
+        examen_.date_signature_iso + "|" + std::to_string(examen_.evaluations.size());
+    examen_.signature_sha256 = ines::interop::compute_sha256_hex(sig_payload);
+    examen_.workflow_step = "TRACABILITE";
+
+    if (!db_.save_examen(examen_, user_.id, user_.nom)) {
+        QMessageBox::critical(this, QStringLiteral("Erreur SQLite"),
+                              QStringLiteral("Échec de l'enregistrement de la validation en base de données."));
+        return;
+    }
+
+    step4_->set_verification_state(examen_, examen_.evaluations, user_);
+    step5_->load_examen(examen_);
+    apply_rbac_and_status();
+
+    QMessageBox::information(
+        this, QStringLiteral("Examen validé & signé"),
+        QStringLiteral("Examen validé par %1.\nSignature SHA-256 : %2...\nL'étape 5 (Traçabilité) est maintenant déverrouillée.")
+            .arg(qstr(user_.nom), qstr(examen_.signature_sha256.substr(0, 16))));
+}
+
+void MainWindow::on_save_traceability_requested() {
+    if (user_.role != ines::domain::Role::MEDECIN &&
+        user_.role != ines::domain::Role::TECHNICIEN) {
+        QMessageBox::warning(
+            this, QStringLiteral("Mode lecture seule"),
+            QStringLiteral("Le rôle ADMIN ne peut pas enregistrer de traçabilité d'injection."));
+        return;
+    }
+
+    if (examen_.statut != ines::domain::StatutExamen::VALIDE &&
+        examen_.statut != ines::domain::StatutExamen::INJECTE) {
+        QMessageBox::warning(
+            this, QStringLiteral("Validation médicale requise"),
+            QStringLiteral("L'examen doit être au statut VALIDE avant d'enregistrer la traçabilité d'injection."));
+        return;
+    }
+
+    ines::domain::Injection inj = extract_injection(step5_->current_injection());
+    if (inj.id.empty()) {
+        inj.id = "INJ_" + examen_.id;
+    }
+    if (inj.produit_id.empty() && examen_.produit.has_value()) {
+        inj.produit_id = examen_.produit->id;
+    }
+    if (inj.heure_debut_iso.empty()) {
+        inj.heure_debut_iso = now_iso_utc();
+    }
+
+    examen_.workflow_step = "TRACABILITE";
+    examen_.injection = inj;
+
+    const auto evals = rules_engine_.evaluate(examen_, today_iso_date());
+    for (const auto& ev : evals) {
+        if (ev.regle_code == "R-TRA-03") {
+            QMessageBox::warning(this, QStringLiteral("Traçabilité incomplète (R-TRA-03)"),
+                                 qstr(ev.message_fr));
+            return;
+        }
+    }
+
+    const bool has_incident = std::any_of(
+        evals.begin(), evals.end(),
+        [](const auto& ev) { return ev.regle_code == "R-TRA-02"; });
+
+    examen_.evaluations = evals;
+    examen_.statut = ines::domain::StatutExamen::INJECTE;
+
+    if (!db_.save_examen(examen_, user_.id, user_.nom)) {
+        QMessageBox::critical(this, QStringLiteral("Erreur SQLite"),
+                              QStringLiteral("Impossible d'enregistrer la traçabilité dans la base."));
+        return;
+    }
+
+    step5_->load_examen(examen_);
+    apply_rbac_and_status();
+
+    if (has_incident) {
+        QMessageBox::warning(
+            this, QStringLiteral("Traçabilité enregistrée — Alerte CNPV (R-TRA-02)"),
+            QStringLiteral("Injection clôturée (INJECTE).\nUn incident a été signalé : pensez à exporter le bundle FHIR R4 / fiche CNPV."));
+    } else {
+        QMessageBox::information(
+            this, QStringLiteral("Traçabilité enregistrée"),
+            QStringLiteral("Données d'injection et surveillance enregistrées. Statut : INJECTE."));
+    }
+}
+
+void MainWindow::reevaluate_rules() {
+    if (examen_.statut == ines::domain::StatutExamen::VALIDE ||
+        examen_.statut == ines::domain::StatutExamen::INJECTE) {
+        step4_->set_verification_state(examen_, examen_.evaluations, user_);
+        apply_rbac_and_status();
+        return;
+    }
+
+    examen_.evaluations = rules_engine_.evaluate(examen_, today_iso_date());
+
+    const bool blocked = std::any_of(
+        examen_.evaluations.begin(), examen_.evaluations.end(),
+        [&](const auto& ev) { return is_blocking_unresolved(examen_, ev); });
+
+    if (blocked) {
+        examen_.statut = ines::domain::StatutExamen::BLOQUE;
+    } else if (examen_.produit.has_value()) {
+        examen_.statut = ines::domain::StatutExamen::A_VALIDER;
+    } else {
+        examen_.statut = ines::domain::StatutExamen::BROUILLON;
+    }
+
+    step4_->set_verification_state(examen_, examen_.evaluations, user_);
+    apply_rbac_and_status();
+}
+
+void MainWindow::apply_rbac_and_status() {
+    const bool is_medecin = (user_.role == ines::domain::Role::MEDECIN && user_.actif);
+    const bool is_technician = (user_.role == ines::domain::Role::TECHNICIEN && user_.actif);
+    const bool is_admin = (user_.role == ines::domain::Role::ADMIN && user_.actif);
+    const bool is_locked = (examen_.statut == ines::domain::StatutExamen::VALIDE ||
+                            examen_.statut == ines::domain::StatutExamen::INJECTE);
+
+    const bool clinical_writable = is_medecin && !is_locked;
+    step1_->set_read_only(!clinical_writable);
+    step2_->set_read_only(!clinical_writable);
+    step3_->set_read_only(!clinical_writable);
+
+    const bool step5_unlocked = is_locked;
+    step_buttons_[4]->setEnabled(step5_unlocked);
+    step5_->setEnabled(step5_unlocked && (is_medecin || is_technician));
+
+    new_exam_btn_->setEnabled(is_medecin);
+    admin_btn_->setEnabled(is_admin);
+    admin_btn_->setToolTip(is_admin
+                               ? QStringLiteral("Ouvrir la console d'administration et l'audit SHA-256")
+                               : QStringLiteral("Accès réservé au rôle ADMIN"));
+
+    status_badge_->setText(qstr(ines::domain::to_string(examen_.statut)));
+    status_badge_->setStyleSheet(status_badge_style(examen_.statut));
+
+    prev_btn_->setEnabled(current_step_ > 0);
+    const bool can_advance = (current_step_ < 3) || (current_step_ == 3 && step5_unlocked);
+    next_btn_->setEnabled(can_advance);
+}
+
+void MainWindow::update_stepper_styles(int active_step) {
+    for (int i = 0; i < 5; ++i) {
+        auto* btn = step_buttons_[static_cast<std::size_t>(i)];
+        if (i == active_step) {
+            btn->setStyleSheet(
+                QStringLiteral("background: #0284C7; color: #FFFFFF; font-weight: 700; "
+                               "border-radius: 6px; border: 1px solid #0369A1;"));
+        } else {
+            btn->setStyleSheet(
+                QStringLiteral("background: #FFFFFF; color: #1E293B; font-weight: 600; "
+                               "border-radius: 6px; border: 1px solid #CBD5E1;"));
+        }
+    }
+}
+
+void MainWindow::on_export_cds_hooks_clicked() {
+    sync_from_inputs();
+    const auto evals = (examen_.statut == ines::domain::StatutExamen::VALIDE ||
+                        examen_.statut == ines::domain::StatutExamen::INJECTE)
+                           ? examen_.evaluations
+                           : rules_engine_.evaluate(examen_, today_iso_date());
+
+    const std::string json = ines::interop::export_cds_hooks_response_json(evals);
+    const QString path = save_exported_text(
+        this,
+        QStringLiteral("Exporter CDS Hooks (.json)"),
+        QStringLiteral("cds_hooks_%1.json").arg(qstr(examen_.id)),
+        QStringLiteral("Fichiers JSON (*.json)"),
+        QStringLiteral(".json"),
+        QStringLiteral("Export CDS Hooks réussi"),
+        json);
+    if (!path.isEmpty()) {
+        db_.append_audit(user_.id, user_.nom, "EXPORT_CDS_HOOKS", "EXAMEN", examen_.id,
+                         "Fichier=" + path.toStdString());
+    }
+}
+
+void MainWindow::on_export_fhir_r4_clicked() {
+    sync_from_inputs();
+    const auto logs = db_.list_audit_logs();
+    const std::string json = ines::interop::export_fhir_r4_bundle_json(examen_, logs);
+
+    const QString path = save_exported_text(
+        this,
+        QStringLiteral("Exporter Bundle HL7 FHIR R4 (.json)"),
+        QStringLiteral("fhir_r4_bundle_%1.json").arg(qstr(examen_.id)),
+        QStringLiteral("Fichiers JSON (*.json)"),
+        QStringLiteral(".json"),
+        QStringLiteral("Export FHIR R4 réussi"),
+        json);
+    if (!path.isEmpty()) {
+        db_.append_audit(user_.id, user_.nom, "EXPORT_FHIR_R4", "EXAMEN", examen_.id,
+                         "Fichier=" + path.toStdString());
+    }
+}
+
+void MainWindow::on_open_admin_clicked() {
+    if (user_.role != ines::domain::Role::ADMIN) {
+        QMessageBox::warning(this, QStringLiteral("Accès refusé"),
+                             QStringLiteral("La console d'administration est réservée au rôle ADMIN."));
+        return;
+    }
+
+    AdminPanelWidget dlg(db_, rules_engine_, protocols_, user_, this);
+    dlg.exec();
+
+    // Refresh product catalog in case ADMIN added or updated products/lots
+    products_ = db_.list_products();
+    step2_->set_products(products_);
+    if (examen_.produit.has_value()) {
+        step2_->select_product_id(examen_.produit->id);
+    }
+}
+
+void MainWindow::on_logout_clicked() {
+    db_.append_audit(user_.id, user_.nom, "LOGOUT", "UTILISATEUR", user_.id,
+                     "Déconnexion de session");
+    logout_requested_ = true;
+    emit logout_requested();
+    close();
+}
+
+std::string MainWindow::today_iso_date() const {
+    return QDate::currentDate().toString(Qt::ISODate).toStdString();
+}
+
+std::string MainWindow::now_iso_utc() const {
+    return QDateTime::currentDateTimeUtc().toString(Qt::ISODate).toStdString();
+}
+
+} // namespace ines::ui

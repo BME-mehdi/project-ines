@@ -1,0 +1,317 @@
+[
+  {
+    "code": "R-TUN-01",
+    "domaine": "Legal / Consent",
+    "description": "Trigger: !consent_obtained && !is_vital_emergency — Consentement éclairé ou consentement du tuteur légal (mineur) non recueilli hors urgence vitale.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "Loi 2004-63 Art. 28, 62(4°) / Décret 93-1155",
+    "message_fr": "Consentement clinique éclairé (Décret 93-1155) / consentement tuteur légal si mineur (Loi 2004-63 Art. 28) non cochés. Si patient incapable de consentir en situation urgente de soin (Loi 2004-63 Art. 62(4°)), documenter le motif clinique avant validation."
+  },
+  {
+    "code": "R-TUN-02",
+    "domaine": "Legal / Emergency",
+    "description": "Trigger: !consent_obtained && is_vital_emergency — Dérogation d'urgence vitale activée sans consentement préalable.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "Loi 2004-63 / CIRTACI",
+    "message_fr": "Dérogation d'urgence vitale activée (ex. AVC aigu / sauvetage de vie) — base thérapeutique (Loi 2004-63 Art. 62(4°)) et traçabilité renforcée appliquées."
+  },
+  {
+    "code": "R-TUN-03",
+    "domaine": "Legal / Responsibility",
+    "description": "Trigger: has_acknowledged_warnings && (clinician_id == null || override_rationale == \"\") — Identité du médecin ou justification écrite manquante lors d'un acquittement ou d'une dérogation.",
+    "niveau": "BLOQUANTE",
+    "overridable": "NO",
+    "source": "Décret 93-1155",
+    "message_fr": "Identité du médecin prescripteur/radiologue et justification écrite obligatoires pour toute dérogation ou acquittement d'alerte."
+  },
+  {
+    "code": "R-DAT-01",
+    "domaine": "Data Completeness",
+    "description": "Trigger: missing age, sex, weight_kg, product_id, catheter_g, allergy_status, OR (creatinine != null && creatinine_date == null), OR ((age < 18 || route == \"IA_1ST_PASS\") && height_cm == null) — Données obligatoires patient ou examen incomplètes.",
+    "niveau": "BLOQUANTE",
+    "overridable": "NO",
+    "source": "Deck Slide 2 / CIRTACI",
+    "message_fr": "Base patient/examen incomplète : renseigner les champs obligatoires (y compris taille si < 18 ans ou IA 1er passage, date de créatinine, produit et calibre cathéter)."
+  },
+  {
+    "code": "R-ALL-01",
+    "domaine": "Allergy (Immediate)",
+    "description": "Trigger: documented_icm_allergy == true && (culprit_molecule == product.molecule || skin_test_positive_for_product) — Hypersensibilité immédiate documentée à la molécule sélectionnée ou test cutané positif.",
+    "niveau": "BLOQUANTE",
+    "overridable": "VITAL_EMERGENCY_ONLY",
+    "source": "CIRTACI Allergie / Lerondeau",
+    "message_fr": "Hypersensibilité immédiate documentée à cette molécule / test cutané positif : injection contre-indiquée. Choisir une alternative validée (cluster distinct / IRM sans iode). (La prémédication ne remplace pas l'éviction.)"
+  },
+  {
+    "code": "R-ALL-02",
+    "domaine": "Allergy (Cross-Risk)",
+    "description": "Trigger: documented_icm_allergy == true && culprit_molecule != product.molecule && !skin_test_positive_for_product — Antécédent de réaction immédiate à un autre PCI.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI Allergie / Lerondeau",
+    "message_fr": "Antécédent de réaction à un autre PCI (Grade 1–4 / EAACI) : privilégier changement de cluster (Group A <-> Group B iobitridol), vérifier le bilan allergologique cutané et assurer une surveillance stricte de 30 min avec chariot d'urgence."
+  },
+  {
+    "code": "R-PRO-01",
+    "domaine": "Product Osmolality",
+    "description": "Trigger: product.osmolality_class == \"HIGH\" — Produit de contraste iodé de haute osmolalité interdit.",
+    "niveau": "BLOQUANTE",
+    "overridable": "NO",
+    "source": "CIRTACI V2.4",
+    "message_fr": "Produit de haute osmolalité interdit : utiliser uniquement un PCI de basse osmolalité ou iso-osmolaire (ATC V08AB)."
+  },
+  {
+    "code": "R-PRO-02",
+    "domaine": "Product Concentration",
+    "description": "Trigger: preset in [CTP, TSA_CTA, CTA_ART, CTA_VEN, BRAIN_CT, BRAIN_DEATH] && product.concentration_mg_ml < 350 — Concentration iodée inférieure à 350 mg I/mL pour un protocole cérébral.",
+    "niveau": "BLOQUANTE",
+    "overridable": "NO",
+    "source": "Dr DKHIL & Fiches 17–21",
+    "message_fr": "Concentration insuffisante (< 350 mg I/mL) pour le protocole cérébral sélectionné."
+  },
+  {
+    "code": "R-PRO-03",
+    "domaine": "Product Expiry",
+    "description": "Trigger: product.expiry_date != null && product.expiry_date < today — Date de péremption du lot dépassée.",
+    "niveau": "BLOQUANTE",
+    "overridable": "NO",
+    "source": "PCT / ANMPS",
+    "message_fr": "Flacon périmé : remplacer par un lot valide avant validation."
+  },
+  {
+    "code": "R-PAR-01",
+    "domaine": "Protocol Flow Bounds",
+    "description": "Trigger: age >= 18 && flow outside preset bounds (CTP: 5.0–10.0; TSA/CTA_ART/CTA_VEN: 3.0–4.0; BRAIN_CT: 2.0–3.0; BRAIN_DEATH: 3.0 mL/s) — Débit d'injection adulte hors bornes du protocole.",
+    "niveau": "BLOQUANTE",
+    "overridable": "VITAL_EMERGENCY_ONLY",
+    "source": "Dr DKHIL & Fiches 17–21",
+    "message_fr": "Débit d'injection hors bornes du protocole adulte (CTP : 5–10 ; TSA/CTA : 3–4 ; Brain CT : 2–3 ; Mort encéphalique : 3,0 mL/s)."
+  },
+  {
+    "code": "R-PAR-02",
+    "domaine": "Protocol Volume Bounds",
+    "description": "Trigger: age >= 18 && volume outside preset bounds (CTP: 35–50; TSA/CTA_ART/CTA_VEN: 60–80; BRAIN_CT: 50–80 mL) — Volume de PDC adulte hors bornes du protocole.",
+    "niveau": "BLOQUANTE",
+    "overridable": "VITAL_EMERGENCY_ONLY",
+    "source": "Dr DKHIL & Fiches 17–20",
+    "message_fr": "Volume de PDC hors bornes de sécurité du protocole adulte (CTP : 35–50 ; TSA/CTA : 60–80 ; Brain CT : 50–80 mL)."
+  },
+  {
+    "code": "R-PAR-03",
+    "domaine": "ALADA / Pediatric Band",
+    "description": "Trigger: (age < 18) || (preset == \"CTP\" && 35 <= volume < 50) || (preset in [TSA_CTA, CTA_ART, CTA_VEN] && 60 <= volume < 80) — Volume réduit ALADA chez l'adulte ou adaptation pédiatrique.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI ALADA / Dr DKHIL",
+    "message_fr": "Si adulte : volume réduit cohérent avec ALADA. Si pédiatrique (< 18 ans) : vérifier l'adaptation pondérale du volume et du débit par le radiologue."
+  },
+  {
+    "code": "R-PAR-04",
+    "domaine": "Catheter Safety (Hard)",
+    "description": "Trigger: age >= 18 && ((CTP && catheter_g >= 20) || (flow > 5.0 && catheter_g >= 18) || (TSA/CTA && catheter_g >= 22) || (BRAIN_CT && catheter_g >= 22)) — Calibre de cathéter insuffisant pour le débit ou le protocole.",
+    "niveau": "BLOQUANTE",
+    "overridable": "NO",
+    "source": "Neuro Fiches 17–20",
+    "message_fr": "Calibre de cathéter insuffisant pour ce débit (risque d'extravasation / surpression). Fiche 20 : 16 G en CTP (> 5 mL/s) ; Fiches 18–19 : 18 G en CTA ; Fiche 17 : 20 G."
+  },
+  {
+    "code": "R-PAR-05",
+    "domaine": "Catheter Advisory",
+    "description": "Trigger: (CTP && flow <= 5.0 && catheter_g == 18) || (preset in [TSA_CTA, CTA_ART, CTA_VEN] && catheter_g == 20) — Calibre inférieur à la recommandation optimale.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "Neuro Fiches 18–20",
+    "message_fr": "Calibre inférieur à la recommandation optimale (16 G en CTP / 18 G en TSA-CTA). Confirmer veine antécubitale perméable et limite de pression de l'injecteur."
+  },
+  {
+    "code": "R-PAR-06",
+    "domaine": "Brain-Death Criteria",
+    "description": "Trigger: preset == \"BRAIN_DEATH\" && (PAM <= 65 || diurèse <= 100 || PVC not in [6,8] || délai < 6 h || !injecteur_automatique || |volume - 2.0*weight_kg| > 0.1*weight_kg) — Critères SFNR de mort encéphalique non remplis.",
+    "niveau": "BLOQUANTE",
+    "overridable": "NO",
+    "source": "Neuro Fiche 21 (SFNR)",
+    "message_fr": "Critères SFNR de mort encéphalique non remplis (PAM > 65, diurèse > 100 mL/h, PVC 6–8, délai >= 6 h, injecteur automatique, 2 mL/kg)."
+  },
+  {
+    "code": "R-PAR-07",
+    "domaine": "Saline Chaser Bounds",
+    "description": "Trigger: saline_chaser_ml > 0 && (saline_chaser_ml < 20 || saline_chaser_ml > 50) — Volume du relais sérum physiologique hors plage recommandée (20–50 mL).",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "Pratique standard (C6)",
+    "message_fr": "Volume du relais sérum physiologique inhabituel (20–50 mL recommandés si activé sur injecteur double-corps)."
+  },
+  {
+    "code": "R-REN-01",
+    "domaine": "Creatinine Screen",
+    "description": "Trigger: !is_vital_emergency && creatinine == null && (ckd || aki || hypertension || diabetes || renal_surgery || proteinuria || lupus) — Dépistage rénal requis hors urgence vitale sur terrain à risque.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §VI.1",
+    "message_fr": "Dépistage de créatininémie / DFG requis avant injection (terrain à risque : HTA, diabète, néphropathie)."
+  },
+  {
+    "code": "R-REN-02",
+    "domaine": "Creatinine Validity",
+    "description": "Trigger: creatinine != null && creatinine_date != null && ((is_hospitalized_or_acute && age_days > 7) || (!is_hospitalized_or_acute && age_days > 90)) — Bilan rénal périmé.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §VI.2",
+    "message_fr": "Dosage de créatinine périmé (> 7 jours si hospitalisé/aigu, > 3 mois sinon). Recontrôler avant injection hors urgence."
+  },
+  {
+    "code": "R-REN-03",
+    "domaine": "eGFR Risk (IV / 2nd-pass IA)",
+    "description": "Trigger: route in [IV, IA_2ND_PASS] && !is_hemodialysis_or_anuric_pd && ((egfr != null && egfr < 30) || suspected_aki) — Risque d'IRA-PC en voie IV ou IA 2e passage.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §IV, §VII",
+    "message_fr": "Risque d'IRA-PC (DFG < 30 ou IRA suspectée). Pas de contre-indication formelle : valider bénéfice/risque, vérifier alternatives, et prescrire hydratation IV 7–15 mL/kg (NaCl 0,9 % ou NaHCO3 1,4 %)."
+  },
+  {
+    "code": "R-REN-04",
+    "domaine": "eGFR Risk (1st-pass IA)",
+    "description": "Trigger: route == \"IA_1ST_PASS\" && !is_hemodialysis_or_anuric_pd && ((egfr != null && egfr < 45) || suspected_aki || ESUR dose ratio exceeded) — Risque d'IRA-PC en voie artérielle 1er passage.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §IV, §VII.3",
+    "message_fr": "Risque en voie artérielle 1er passage (DFG < 45, IRA, ou dépassement dose ESUR g I / DFG abs < 1,1 ou vol / DFG rel < 3 à 350 mg I/mL). Hydratation IV 7–15 mL/kg et réduction de dose requises."
+  },
+  {
+    "code": "R-REN-05",
+    "domaine": "Hydration Adaptation",
+    "description": "Trigger: hydration_indicated && (heart_failure || (egfr != null && egfr < 15) || fluid_overload_risk) — Risque de surcharge hydrosodée nécessitant une adaptation de l'hydratation IV.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §VII.1",
+    "message_fr": "Risque de surcharge hydrosodée (IC, DFG < 15) : adapter le protocole d'hydratation IV (7–15 mL/kg) à l'état hémodynamique. (Hydratation orale non recommandée.)"
+  },
+  {
+    "code": "R-REN-06",
+    "domaine": "Myeloma",
+    "description": "Trigger: myeloma == true && (egfr == null || egfr >= 30) && !suspected_aki — Myélome sans insuffisance rénale.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI V2.4 §VII.2",
+    "message_fr": "Myélome sans insuffisance rénale : pas de sur-risque d'IRA-PC ni d'hydratation systématique ; corriger une éventuelle hypercalcémie."
+  },
+  {
+    "code": "R-REN-07",
+    "domaine": "Hemodialysis",
+    "description": "Trigger: dialysis_type == \"HEMODIALYSIS\" — Patient en hémodialyse chronique.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI V2.4 §VII.7",
+    "message_fr": "Hémodialyse : pas de contre-indication au PCI ; ni hydratation IV systématique ni séance supplémentaire requise."
+  },
+  {
+    "code": "R-REN-08",
+    "domaine": "Peritoneal Dialysis",
+    "description": "Trigger: dialysis_type == \"PERITONEAL_WITH_DIURESIS\" — Patient en dialyse péritonéale avec diurèse résiduelle.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI V2.4 §VII.7",
+    "message_fr": "Dialyse péritonéale avec diurèse résiduelle : envisager hydratation IV pour préserver la fonction résiduelle (avis néphrologique)."
+  },
+  {
+    "code": "R-REN-09",
+    "domaine": "Emergency Unknown eGFR",
+    "description": "Trigger: is_vital_emergency && creatinine == null — Urgence vitale sans créatininémie disponible.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §VI.2",
+    "message_fr": "Urgence vitale sans créatininémie disponible : ne pas retarder l'imagerie (ex. AVC) ; réaliser un dosage post-examen, prévoir hydratation si DFG < 30 découvert et suspendre la metformine 48 h le cas échéant."
+  },
+  {
+    "code": "R-REN-10",
+    "domaine": "Marked Dehydration",
+    "description": "Trigger: hypovolemia_or_dehydration == true && !hydration_indicated — Hypovolémie ou déshydratation marquée sans hydratation déjà déclenchée.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §III",
+    "message_fr": "Déshydratation marquée (facteur de risque indépendant d'IRA-PC) : corriger la volémie par hydratation parentérale adaptée avant/pendant l'examen."
+  },
+  {
+    "code": "R-DEL-01",
+    "domaine": "Inter-Injection Delay",
+    "description": "Trigger: hours_since_last_icm != null && ((egfr >= 30 without dialysis && hours < 4) || ((egfr < 30 || dialysis) && hours < 48)) — Délai minimal entre deux injections iodées non respecté.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §VII.5",
+    "message_fr": "Délai minimal entre deux injections iodées non respecté (4 h si DFG >= 30 ; 48 h si DFG < 30 ou dialyse). Confirmer si protocole neurovasculaire séquentiel urgent (TSA + CTP)."
+  },
+  {
+    "code": "R-MED-01",
+    "domaine": "Metformin Stop",
+    "description": "Trigger: on_metformin && (route == \"IA_1ST_PASS\" || suspected_aki || (egfr != null && egfr < 30)) — Suspension de metformine requise pendant 48 h.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §VII.6",
+    "message_fr": "Arrêt de la metformine le jour de l'examen pendant 48 heures (contrôle de la fonction rénale avant reprise)."
+  },
+  {
+    "code": "R-MED-02",
+    "domaine": "Metformin Continue",
+    "description": "Trigger: on_metformin && route in [IV, IA_2ND_PASS] && !suspected_aki && egfr != null && egfr >= 30 — Poursuite de la metformine autorisée.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI V2.4 §VII.6",
+    "message_fr": "Metformine : ne pas interrompre avant scanner injecté (DFG >= 30 sans IRA)."
+  },
+  {
+    "code": "R-MED-03",
+    "domaine": "NSAIDs",
+    "description": "Trigger: on_nsaids && (suspected_aki || (egfr != null && egfr < 30)) — Prise d'AINS avec DFG < 30 ou IRA suspectée.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §VII.6",
+    "message_fr": "AINS contre-indiqués en MRC stade IV/V (DFG < 30) ; suspension recommandée selon bénéfice/risque."
+  },
+  {
+    "code": "R-MED-04",
+    "domaine": "ACEi / ARB",
+    "description": "Trigger: on_acei_arb && hypovolemia_or_dehydration — IEC / ARA2 en contexte d'hypovolémie ou de déshydratation.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CIRTACI V2.4 §VII.6",
+    "message_fr": "IEC / ARA2 en contexte d'hypovolémie / déshydratation : évaluer suspension temporaire et corriger la volémie. (Pas d'arrêt systématique si normovolémique.)"
+  },
+  {
+    "code": "R-MED-05",
+    "domaine": "Diuretics",
+    "description": "Trigger: on_diuretics && ((egfr != null && egfr < 30) || hypovolemia_or_dehydration) — Diurétiques avec DFG < 30 ou hypovolémie.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI V2.4 §VII.6",
+    "message_fr": "Diurétiques : décision individualisée selon risque d'IRA-PC vs. surcharge hydrosodée."
+  },
+  {
+    "code": "R-TRA-01",
+    "domaine": "Post-Injection Safety",
+    "description": "Trigger: validated == true — Surveillance clinique post-injection obligatoire pendant 30 minutes.",
+    "niveau": "INFORMATION",
+    "overridable": "NA",
+    "source": "CIRTACI Allergie",
+    "message_fr": "Surveillance clinique obligatoire 30 min post-injection (chariot d'urgence disponible)."
+  },
+  {
+    "code": "R-TRA-02",
+    "domaine": "CNPV Incident Export",
+    "description": "Trigger: adverse_event_occurred == true — Réaction ou incident indésirable nécessitant une déclaration CNPV.",
+    "niveau": "AVERTISSEMENT",
+    "overridable": "ACKNOWLEDGE",
+    "source": "CNPV (Loi 84-84)",
+    "message_fr": "Incident ou réaction indésirable signalé : génération obligatoire de la fiche de pharmacovigilance CNPV (AdverseEvent FHIR + notification électronique/postale)."
+  },
+  {
+    "code": "R-TRA-03",
+    "domaine": "Traceability Sign-Off",
+    "description": "Trigger: step == \"TRACABILITE\" && (lot_number == \"\" || actual_volume_ml <= 0) — Numéro de lot et volume réel requis avant clôture et signature.",
+    "niveau": "BLOQUANTE",
+    "overridable": "NO",
+    "source": "PCT / ANMPS / Loi 2000-83",
+    "message_fr": "Numéro de lot (Medication.batch.lotNumber) et volume réellement injecté obligatoires pour clôturer et signer le rapport de traçabilité."
+  }
+]

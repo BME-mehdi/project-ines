@@ -32,6 +32,7 @@
 #include "core/interop/fhir_exporter.hpp"
 #include "core/math/clinical_math.hpp"
 #include "core/vignette/vignette.hpp"
+#include "core/workflow/alert_targets.hpp"
 #include "core/workflow/worklist.hpp"
 #include "ui/admin_panel_widget.hpp"
 #include "ui/step1_patient_widget.hpp"
@@ -586,6 +587,7 @@ void MainWindow::on_new_exam_clicked() {
 }
 
 void MainWindow::load_examen_into_ui() {
+    verification_seen_ = false;
     syncing_ui_ = true;
     step1_->load_patient(examen_.patient);
     step1_->set_vital_emergency(examen_.urgence_vitale);
@@ -682,6 +684,7 @@ void MainWindow::on_step_selected(int step_index) {
         db_.save_examen(examen_, user_.id, user_.nom);  // draft visible on "Demandes du service"
     }
 
+    if (step_index == 3) verification_seen_ = true;
     current_step_ = step_index;
     stack_->setCurrentIndex(step_index);
     update_stepper_styles(step_index);
@@ -1009,6 +1012,7 @@ void MainWindow::apply_rbac_and_status() {
     status_badge_->setStyleSheet(status_badge_style(examen_.statut));
 
     refresh_decision_panel();
+    update_stepper_styles(current_step_);
 
     prev_btn_->setEnabled(current_step_ > 0);
     const bool can_advance = (current_step_ < 3) || (current_step_ == 3 && step5_unlocked);
@@ -1025,17 +1029,32 @@ void MainWindow::apply_rbac_and_status() {
 }
 
 void MainWindow::update_stepper_styles(int active_step) {
+    // After step 4 has been opened, outline the fields its alerts point at, and the steps that hold them.
+    const bool locked = examen_.statut == ines::domain::StatutExamen::VALIDE ||
+                        examen_.statut == ines::domain::StatutExamen::INJECTE;
+    const auto highlights = (verification_seen_ && !locked)
+                                ? ines::workflow::surlignages(examen_.evaluations)
+                                : std::map<ines::workflow::Cible, ines::workflow::Surlignage>{};
+    step3_->set_alert_highlights(highlights, (verification_seen_ && !locked)
+                                                 ? ines::workflow::points_a_verifier(examen_.evaluations)
+                                                 : std::vector<std::pair<int, ines::workflow::Surlignage>>{});
+    std::array<int, 3> step_level{};  // 0 none, 1 avertissement, 2 bloquante
+    for (const auto& [cible, s] : highlights) {
+        auto& lvl = step_level[static_cast<std::size_t>(ines::workflow::etape_de(cible))];
+        lvl = std::max(lvl, s.niveau == ines::domain::NiveauAlerte::BLOQUANTE ? 2 : 1);
+    }
+
     for (int i = 0; i < 5; ++i) {
         auto* btn = step_buttons_[static_cast<std::size_t>(i)];
-        if (i == active_step) {
-            btn->setStyleSheet(
-                QStringLiteral("background: #0284C7; color: #FFFFFF; font-weight: 700; "
-                               "border-radius: 6px; border: 1px solid #0369A1;"));
-        } else {
-            btn->setStyleSheet(
-                QStringLiteral("background: #FFFFFF; color: #1E293B; font-weight: 600; "
-                               "border-radius: 6px; border: 1px solid #CBD5E1;"));
-        }
+        const int lvl = i < 3 ? step_level[static_cast<std::size_t>(i)] : 0;
+        const QString border = lvl == 2 ? QStringLiteral("3px solid #B42318")
+                             : lvl == 1 ? QStringLiteral("3px solid #D97706")
+                                        : (i == active_step ? QStringLiteral("1px solid #0369A1") : QStringLiteral("1px solid #CBD5E1"));
+        btn->setStyleSheet(i == active_step
+            ? QStringLiteral("background: #0284C7; color: #FFFFFF; font-weight: 700; border-radius: 6px; border: %1;").arg(border)
+            : QStringLiteral("background: #FFFFFF; color: #1E293B; font-weight: 600; border-radius: 6px; border: %1;").arg(border));
+        btn->setToolTip(lvl == 2 ? QStringLiteral("Contient un point bloquant à corriger")
+                      : lvl == 1 ? QStringLiteral("Contient un avertissement à vérifier") : QString());
     }
 }
 
@@ -1143,6 +1162,7 @@ bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QStri
     };
     auto show_step = [&](int i) {
         stack_->setCurrentIndex(i);
+        if (i == 3) verification_seen_ = true;
         current_step_ = i;
         update_stepper_styles(i);
         apply_rbac_and_status();  // same nav labels/enablement as real navigation
@@ -1169,6 +1189,10 @@ bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QStri
     shoot(this, QStringLiteral("3_protocole"));
     show_step(3);
     shoot(this, QStringLiteral("4_verification"));
+    // "Modifier le protocole": back on step 3 with step 4 seen, the fields to check are outlined.
+    show_step(2);
+    shoot(this, QStringLiteral("3_protocole_a_verifier"));
+    show_step(3);
 
     // Override view: every Avertissement acknowledged with identity + rationale (synthetic).
     auto evals = examen_.evaluations;

@@ -114,6 +114,7 @@ private:
     bool syncing_ui_ = false;
     bool logout_requested_ = false;
     int current_step_ = 0;
+    bool verification_seen_ = false;  // highlights appear once step 4 has been opened for this exam
 
     // Top bar
     QLabel* user_badge_ = nullptr;

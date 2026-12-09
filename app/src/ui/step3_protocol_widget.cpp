@@ -9,6 +9,7 @@
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLabel>
+#include <QStringList>
 #include <QPushButton>
 #include <QSignalBlocker>
 #include <QVBoxLayout>
@@ -22,6 +23,7 @@ namespace ines::ui {
 namespace {
 
 using ines::domain::DialyseType;
+using ines::domain::NiveauAlerte;
 using ines::domain::Protocole;
 using ines::domain::TypeExamen;
 using ines::domain::VoieAdministration;
@@ -116,6 +118,12 @@ void Step3ProtocolWidget::setup_ui() {
         this);
     title_label->setStyleSheet(QStringLiteral("font-size: 16px; font-weight: 700; color: #0F172A;"));
     root_layout->addWidget(title_label);
+
+    alert_banner_ = new QLabel(this);
+    alert_banner_->setWordWrap(true);
+    alert_banner_->setTextFormat(Qt::RichText);
+    alert_banner_->hide();
+    root_layout->addWidget(alert_banner_);
 
     // Preset & route group
     auto* preset_group = new QGroupBox(QStringLiteral("Sélection du protocole et voie d'administration"), this);
@@ -677,6 +685,52 @@ void Step3ProtocolWidget::update_summary_banner() {
         hydration_summary_label_->setText(
             QStringLiteral("• Hydratation IV (7–15 mL/kg) : Non indiquée systématiquement selon CIRTACI V2.4."));
     }
+}
+
+void Step3ProtocolWidget::set_alert_highlights(
+    const std::map<ines::workflow::Cible, ines::workflow::Surlignage>& h,
+    const std::vector<std::pair<int, ines::workflow::Surlignage>>& points) {
+    using ines::workflow::Cible;
+    const std::pair<Cible, QWidget*> fields[] = {
+        {Cible::VOLUME, volume_spin_},       {Cible::DEBIT, debit_spin_},
+        {Cible::CATHETER, calibre_combo_},   {Cible::RELAIS_SALINE, relais_saline_spin_},
+        {Cible::CRITERES_ME, brain_death_group_},
+    };
+    for (const auto& [cible, w] : fields) {
+        const auto it = h.find(cible);
+        if (it == h.end()) {
+            w->setStyleSheet(QString());
+            w->setToolTip(QString());
+            continue;
+        }
+        const bool bloq = it->second.niveau == NiveauAlerte::BLOQUANTE;
+        w->setStyleSheet(QStringLiteral("%1 { border: 2px solid %2; background: %3; border-radius: 4px; }")
+                             .arg(QString::fromLatin1(w->metaObject()->className()),
+                                  bloq ? QStringLiteral("#B42318") : QStringLiteral("#D97706"),
+                                  bloq ? QStringLiteral("#FEF3F2") : QStringLiteral("#FFFBEB")));
+        w->setToolTip(QStringLiteral("%1 — %2").arg(QString::fromStdString(it->second.code),
+                                                    QString::fromStdString(it->second.message)));
+    }
+
+    // Banner: every point to check, here or on another step (red first).
+    static const char* const where[] = {"Étape 1 · Patient", "Étape 2 · Produit", "Ici"};
+    QStringList lines;
+    bool any_block = false;
+    for (const auto& [etape, s] : points) {
+        const bool bloq = s.niveau == NiveauAlerte::BLOQUANTE;
+        any_block = any_block || bloq;
+        lines << QStringLiteral("<span style='color:%1'>●</span> <b>%2</b> — %3 · %4")
+                     .arg(bloq ? QStringLiteral("#B42318") : QStringLiteral("#D97706"),
+                          QString::fromStdString(s.code),
+                          QString::fromStdString(s.message.substr(0, s.message.find(". "))).toHtmlEscaped(),
+                          QString::fromUtf8(where[etape]));
+    }
+    alert_banner_->setVisible(!lines.isEmpty());
+    alert_banner_->setText(QStringLiteral("<b>À vérifier</b> (en rouge : bloquant ; en jaune : avertissement à confirmer)<br>") +
+                           lines.join(QStringLiteral("<br>")));
+    alert_banner_->setStyleSheet(QStringLiteral("QLabel { background: %1; border: 1px solid %2; border-radius: 6px; padding: 8px; }")
+                                     .arg(any_block ? QStringLiteral("#FEF3F2") : QStringLiteral("#FFFBEB"),
+                                          any_block ? QStringLiteral("#FECDCA") : QStringLiteral("#FCD34D")));
 }
 
 } // namespace ines::ui

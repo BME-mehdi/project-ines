@@ -18,6 +18,7 @@
 #include "core/math/clinical_math.hpp"
 #include "core/rules/rules_engine.hpp"
 #include "core/storage/database.hpp"
+#include "core/workflow/alert_targets.hpp"
 #include "core/workflow/worklist.hpp"
 #include "patient_digital_twin.hpp"
 
@@ -958,4 +959,44 @@ TEST(DatabaseStorageTests, LastActiveAdminCannotBeDeactivatedOrDemoted) {
 TEST(PasswordTests, PolicyRejectsPasswordContainingTheLogin) {
     EXPECT_TRUE(ines::storage::password_policy_error("admin.sih-2027x", "admin.sih").has_value());
     EXPECT_FALSE(ines::storage::password_policy_error("Service-Radio-2027", "admin.sih").has_value());
+}
+
+// "Modifier le protocole": each unresolved alert outlines the field to verify (red > yellow).
+TEST(AlertTargetTests, UnresolvedAlertsOutlineTheirFields) {
+    using ines::workflow::Cible;
+    auto ev = [](const char* code, NiveauAlerte n, bool ack = false) {
+        EvaluationRegle e;
+        e.regle_code = code;
+        e.niveau = n;
+        e.acquittee = ack;
+        e.message_fr = code;
+        return e;
+    };
+    const auto h = ines::workflow::surlignages({
+        ev("R-PAR-01", NiveauAlerte::BLOQUANTE),               // flow out of bounds -> red flow
+        ev("R-PAR-05", NiveauAlerte::AVERTISSEMENT),           // catheter advisory -> yellow catheter
+        ev("R-DAT-01", NiveauAlerte::BLOQUANTE),               // missing data -> red catheter wins over yellow
+        ev("R-PAR-07", NiveauAlerte::AVERTISSEMENT, true),     // maintained with motif -> no highlight
+        ev("R-PAR-03", NiveauAlerte::INFORMATION),             // information -> no highlight
+        ev("R-REN-03", NiveauAlerte::AVERTISSEMENT),           // renal -> patient step
+    });
+    ASSERT_TRUE(h.count(Cible::DEBIT));
+    EXPECT_EQ(h.at(Cible::DEBIT).niveau, NiveauAlerte::BLOQUANTE);
+    ASSERT_TRUE(h.count(Cible::CATHETER));
+    EXPECT_EQ(h.at(Cible::CATHETER).niveau, NiveauAlerte::BLOQUANTE);
+    EXPECT_FALSE(h.count(Cible::RELAIS_SALINE));
+    EXPECT_FALSE(h.count(Cible::VOLUME));
+    ASSERT_TRUE(h.count(Cible::PATIENT));
+    EXPECT_EQ(ines::workflow::etape_de(Cible::PATIENT), 0);
+    EXPECT_EQ(ines::workflow::etape_de(Cible::DEBIT), 2);
+
+    // Banner: every alert to act on (not one per field), blocking first.
+    const auto pts = ines::workflow::points_a_verifier({
+        ev("R-REN-03", NiveauAlerte::AVERTISSEMENT), ev("R-MED-01", NiveauAlerte::AVERTISSEMENT),
+        ev("R-PAR-01", NiveauAlerte::BLOQUANTE), ev("R-PAR-07", NiveauAlerte::AVERTISSEMENT, true)});
+    ASSERT_EQ(pts.size(), 3u);
+    EXPECT_EQ(pts[0].second.code, "R-PAR-01");
+    EXPECT_EQ(pts[0].first, 2);
+    EXPECT_EQ(pts[2].second.code, "R-MED-01");
+    EXPECT_EQ(pts[2].first, 0);
 }

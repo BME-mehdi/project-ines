@@ -6,6 +6,9 @@
 #include <vector>
 
 #include "core/domain/types.hpp"
+#include "core/workflow/alert_targets.hpp"
+
+#include <map>
 
 class QCheckBox;
 class QComboBox;
@@ -48,6 +51,11 @@ public:
     /** @brief Enables or disables all editable controls in the widget. */
     void set_read_only(bool ro);
 
+    /// Outlines the fields step-4 alerts point at (red = Bloquante, yellow = Avertissement to maintain) and
+    /// lists every point to check, including those on steps 1-2, in a banner. Empty map clears everything.
+    void set_alert_highlights(const std::map<ines::workflow::Cible, ines::workflow::Surlignage>& h,
+                              const std::vector<std::pair<int, ines::workflow::Surlignage>>& points);
+
 signals:
     /** @brief Emitted whenever the user modifies any protocol parameter. */
     void protocol_changed();
@@ -75,6 +83,7 @@ private:
 
     QComboBox* preset_combo_ = nullptr;
     QLabel* reference_label_ = nullptr;
+    QLabel* alert_banner_ = nullptr;
 
 
     QDoubleSpinBox* volume_spin_ = nullptr;

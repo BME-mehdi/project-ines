@@ -529,10 +529,9 @@ void Step2ProductWidget::refresh_ai_panel() {
     }
 
     try {
-        ines::ai::AllergyRecommender recommender(
-            ines::ai::AllergyRecommender::kDefaultWeights, catalog);
+        ines::ai::AllergyRecommender recommender(catalog);
 
-        auto recs = recommender.recommend(
+        const auto recs = recommender.recommend(
             culprit_id,
             grade,
             allergy.reaction_type,
@@ -540,12 +539,6 @@ void Step2ProductWidget::refresh_ai_panel() {
             vital_emergency_,
             allergy.skin_negative_ids,
             allergy.skin_positive_ids);
-
-        const auto culprit_it = std::find_if(catalog.begin(), catalog.end(),
-                                             [&](const auto& c) { return c.id == culprit_id; });
-        if (culprit_it != catalog.end()) {
-            ines::ai::order_without_score(recs, culprit_it->epitope_group);
-        }
 
         for (const auto& rec : recs) {
             auto* card = new QFrame(ai_panel_);

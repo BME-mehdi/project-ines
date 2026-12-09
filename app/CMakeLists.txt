@@ -39,16 +39,9 @@ target_link_libraries(ines_core PUBLIC
 
 target_compile_options(ines_core PRIVATE -Wall -Wextra)
 
-# Copy runtime data & trained ML weights alongside binary
+# Copy runtime data alongside binary
 file(MAKE_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/data)
 file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/ DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/data)
-if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../ai_modules/models/allergy_model_weights.json)
-    configure_file(
-        ${CMAKE_CURRENT_SOURCE_DIR}/../ai_modules/models/allergy_model_weights.json
-        ${CMAKE_CURRENT_BINARY_DIR}/data/allergy_model_weights.json
-        COPYONLY
-    )
-endif()
 
 set(UI_SOURCES
     src/main.cpp

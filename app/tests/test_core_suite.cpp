@@ -733,14 +733,15 @@ TEST(FhirAndAiIntegrationTests, AllergyRecommenderRules) {
         "OMNIPAQUE_350", 2, ReactionType::IGE_ALLERGIC, ExamType::CTP, false);
 
     ASSERT_FALSE(recs.empty());
-    EXPECT_EQ(recs.front().id, "XENETIX_350");
-    EXPECT_EQ(recs.front().epitope_group, EpitopeGroup::GROUP_B);
+    auto pos = [&](const char* id) {
+        return std::find_if(recs.begin(), recs.end(), [&](const auto& r) { return r.id == id; }) - recs.begin();
+    };
+    EXPECT_LT(pos("XENETIX_350"), pos("IOMERON_350"));  // other epitope cluster first (rules, no score)
 
     const auto med_it = std::find_if(recs.begin(), recs.end(),
                                      [](const auto& r) { return r.id == "MEDISCAN_350"; });
     ASSERT_NE(med_it, recs.end());
     EXPECT_EQ(med_it->guardrail_status, "BLOQUE_MEME_MOLECULE");
-    EXPECT_DOUBLE_EQ(med_it->final_score, 0.0);
 
 }
 

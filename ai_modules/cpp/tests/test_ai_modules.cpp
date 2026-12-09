@@ -1,3 +1,4 @@
+#include <algorithm>
 #include "../include/allergy_recommender.hpp"
 
 #include <cassert>
@@ -41,13 +42,18 @@ int main() {
 
     // 1b. Grade 2 IgE allergy to Omnipaque 350 (Iohexol, Group A) for CTP
     auto recs_ctp = recommender.recommend("OMNIPAQUE_350", 2, ReactionType::IGE_ALLERGIC, ExamType::CTP, false);
-    assert(recs_ctp[0].id == "XENETIX_350");
+    auto pos = [](const std::vector<AllergyRecommendation>& v, const char* id) {
+        return std::find_if(v.begin(), v.end(), [&](const auto& r) { return r.id == id; }) - v.begin();
+    };
+    // Other cluster (Xenetix, group B) before same-cluster iodinated agents and before unenhanced CT.
+    assert(pos(recs_ctp, "XENETIX_350") < pos(recs_ctp, "IOMERON_350"));
+    assert(pos(recs_ctp, "XENETIX_350") < pos(recs_ctp, "NCCT_PLAIN"));
+    assert(pos(recs_ctp, "MEDISCAN_350") > pos(recs_ctp, "IOMERON_350"));  // blocked last
     bool mediscan_blocked = false;
     bool visipaque_non_compliant = false;
     bool ncct_non_vascular = false;
     for (const auto& r : recs_ctp) {
         if (r.id == "MEDISCAN_350") {
-            assert(r.final_score == 0.0);
             assert(r.guardrail_status == "BLOQUE_MEME_MOLECULE");
             mediscan_blocked = true;
         }
@@ -57,7 +63,6 @@ int main() {
         }
         if (r.id == "NCCT_PLAIN") {
             assert(r.guardrail_status == "OPTION_NON_IODEE_NON_VASCULAIRE");
-            assert(r.final_score <= 0.35);
             ncct_non_vascular = true;
         }
     }
@@ -71,7 +76,6 @@ int main() {
     for (const auto& r : recs_severe) {
         if (r.id == "XENETIX_350") {
             assert(r.guardrail_status == "AVERTISSEMENT_ANAPHYLAXIE_GRADE_3_4");
-            assert(r.final_score <= 0.45);
         }
     }
 
@@ -80,7 +84,6 @@ int main() {
     for (const auto& r : recs_emerg) {
         if (r.id == "XENETIX_350") {
             assert(r.guardrail_status == "URGENCE_VITALE_DEROGATION_ALLERGIE");
-            assert(r.final_score <= 0.50);
         }
     }
 
@@ -97,7 +100,6 @@ int main() {
         }
         if (r.id == "IOMERON_350") {
             assert(r.guardrail_status == "BLOQUE_TEST_CUTANE_POSITIF");
-            assert(r.final_score == 0.0);
             iom_skin_blocked = true;
         }
         if (r.id == "MRI_TOF_ASL") {
@@ -107,17 +109,16 @@ int main() {
     }
     assert(xen_skin_ok && iom_skin_blocked && mri_not_blocked);
 
-    // 1f. Non-allergic chemotoxic reaction: lower-osmolality agent gets positive gain
+    // 1f. Non-allergic chemotoxic reaction: lower osmolality is pointed out in the rationale
     auto recs_chemo = recommender.recommend("OMNIPAQUE_350", 1, ReactionType::NON_ALLERGIC_CHEMOTOXIC, ExamType::AUTRE_CT, false);
-    double score_visipaque = 0.0, score_iopamiron = 0.0;
+    bool visipaque_osm_noted = false;
     for (const auto& r : recs_chemo) {
         if (r.id == "VISIPAQUE_320") {
             assert(r.guardrail_status == "AUTORISE_SOUS_VALIDATION"); // AUTRE_CT doesn't require >=350
-            score_visipaque = r.final_score;
+            visipaque_osm_noted = r.rationale.find("Osmolalité réduite") != std::string::npos;
         }
-        if (r.id == "IOPAMIRON_370") score_iopamiron = r.final_score;
     }
-    assert(score_visipaque > score_iopamiron);
+    assert(visipaque_osm_noted);
 
     // 1g. Group B culprit (Xenetix 350): rationale dynamically reflects Group B -> Group A
     auto recs_grp_b = recommender.recommend("XENETIX_350", 2, ReactionType::UNKNOWN, ExamType::CTP, false);
@@ -133,12 +134,11 @@ int main() {
     for (auto& p : custom_cat) {
         if (p.id == "XENETIX_350") p.in_stock_tunisia_pct = false;
     }
-    AllergyRecommender stock_rec(AllergyRecommender::kDefaultWeights, custom_cat);
+    AllergyRecommender stock_rec(custom_cat);
     auto recs_stock = stock_rec.recommend("OMNIPAQUE_350", 2, ReactionType::IGE_ALLERGIC, ExamType::CTP, false);
     for (const auto& r : recs_stock) {
         if (r.id == "XENETIX_350") {
             assert(r.guardrail_status == "RUPTURE_STOCK_PCT");
-            assert(r.final_score == 0.0);
         }
     }
 
@@ -147,7 +147,7 @@ int main() {
     {
         using namespace ines::ai;
         auto rec = [](const char* name, EpitopeGroup g, const char* status) {
-            return AllergyRecommendation{name, name, "m", g, 350, 700, true, 0.9, 0.9, status, false, ""};
+            return AllergyRecommendation{name, name, "m", g, 350, 700, true, status, false, ""};
         };
         std::vector<AllergyRecommendation> v = {
             rec("Zeta", EpitopeGroup::GROUP_A, "OK"),                    // same cluster as culprit

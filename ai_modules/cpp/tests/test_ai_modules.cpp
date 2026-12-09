@@ -1,5 +1,4 @@
 #include "../include/allergy_recommender.hpp"
-#include "../include/patient_digital_twin.hpp"
 
 #include <cassert>
 #include <cmath>
@@ -18,23 +17,6 @@ static void assert_throws_invalid(Fn&& fn) {
         threw = true;
     }
     assert(threw);
-}
-
-static std::vector<TacSample> make_synthetic_tac(
-    const TwinExpectedProfile& twin,
-    double baseline,
-    double scale,
-    double time_shift,
-    double time_stretch) {
-    std::vector<TacSample> samples;
-    for (std::size_t i = 0; i < twin.times_s.size(); i += 2) {
-        const double t = twin.times_s[i];
-        const double t_query = std::clamp((t - time_shift) * time_stretch, 0.0, twin.times_s.back());
-        const double exp_hu = PatientDigitalTwin::interp_expected(twin, t_query);
-        const double hu = baseline + (exp_hu - baseline) * scale;
-        samples.push_back({t, hu});
-    }
-    return samples;
 }
 
 int main() {
@@ -160,88 +142,7 @@ int main() {
         }
     }
 
-    // =========================================================================
-    // 2. PatientDigitalTwin Comprehensive Tests
-    // =========================================================================
-    PatientTwinInput patient{58.0, 'M', 72.0, 175.0, HemodynamicState::NORMAL, 42.0};
-    PlannedProtocolInput ctp{"CTP", 50.0, 5.0, 350.0, 40.0, 16, 40.0};
-
-    // 2a. Invalid inputs must throw
-    assert_throws_invalid([&] {
-        PatientDigitalTwin::build_curve(patient, ctp, 0.0);
-    });
-    assert_throws_invalid([&] {
-        PlannedProtocolInput bad = ctp; bad.acquisition_window_s = -5.0;
-        PatientDigitalTwin::build_curve(patient, bad, 1.0);
-    });
-    assert_throws_invalid([&] {
-        PlannedProtocolInput bad = ctp; bad.flow_rate_ml_s = 0.0;
-        PatientDigitalTwin::build_curve(patient, bad, 1.0);
-    });
-    assert_throws_invalid([&] {
-        PatientTwinInput bad = patient; bad.weight_kg = -10.0;
-        PatientDigitalTwin::build_curve(bad, ctp, 1.0);
-    });
-    assert_throws_invalid([&] {
-        PatientDigitalTwin::diagnose(patient, ctp, {{0.0, 42.0}, {1.0, 42.0}, {2.0, 42.0}});
-    });
-    assert_throws_invalid([&] {
-        PatientDigitalTwin::diagnose(patient, ctp, {{0.0, 42.0}, {0.0, 45.0}, {0.0, 50.0}, {0.0, 43.0}});
-    });
-
-    const auto twin = PatientDigitalTwin::build_curve(patient, ctp, 1.0);
-    assert(twin.estimated_co_l_min > 4.5 && twin.estimated_co_l_min < 6.5);
-    assert(twin.expected_delta_hu_peak > 250.0 && twin.expected_delta_hu_peak < 450.0);
-
-    // 2b. Nominal CTP
-    auto nominal_tac = make_synthetic_tac(twin, 42.0, 1.0, 0.0, 1.0);
-    auto rep_nom = PatientDigitalTwin::diagnose(patient, ctp, nominal_tac);
-    assert(rep_nom.diagnosis == InjectionDiagnosis::NOMINAL_INJECTION);
-    assert(std::abs(rep_nom.bat_delay_s) <= 2.0);
-    assert(rep_nom.observed_fwhm_s > 4.0);
-
-    // 2c. Nominal TSA CTA at 40 s window MUST NOT false-positive as LOW_CO
-    PlannedProtocolInput tsa{"TSA_CTA", 80.0, 3.0, 350.0, 40.0, 18, 40.0};
-    auto tsa_twin = PatientDigitalTwin::build_curve(patient, tsa, 1.0);
-    auto tsa_nom_tac = make_synthetic_tac(tsa_twin, 42.0, 1.0, 0.0, 1.0);
-    auto rep_tsa = PatientDigitalTwin::diagnose(patient, tsa, tsa_nom_tac);
-    assert(rep_tsa.diagnosis == InjectionDiagnosis::NOMINAL_INJECTION);
-
-    // 2d. Known HEART_FAILURE_LOW_CO matching its own twin MUST NOT false-positive
-    PatientTwinInput hf_patient{70.0, 'F', 65.0, 162.0, HemodynamicState::HEART_FAILURE_LOW_CO, 42.0};
-    auto hf_twin = PatientDigitalTwin::build_curve(hf_patient, ctp, 1.0);
-    auto hf_tac = make_synthetic_tac(hf_twin, 42.0, 1.0, 0.0, 1.0);
-    auto rep_hf = PatientDigitalTwin::diagnose(hf_patient, ctp, hf_tac);
-    assert(rep_hf.diagnosis == InjectionDiagnosis::NOMINAL_INJECTION);
-
-    // 2e. Extravasation (both flat-zero no-BAT and pressure-limit)
-    std::vector<TacSample> flat_tac = {{0.0, 42.0}, {10.0, 43.0}, {20.0, 44.0}, {30.0, 42.0}, {40.0, 41.0}};
-    auto rep_flat = PatientDigitalTwin::diagnose(patient, ctp, flat_tac);
-    assert(rep_flat.diagnosis == InjectionDiagnosis::EXTRAVASATION_SUSPECTED);
-    assert(!rep_flat.observed_bat_s.has_value());
-
-    // 2f. Partial delivery / line obstruction (pressure-only trigger)
-    auto rep_press = PatientDigitalTwin::diagnose(patient, ctp, nominal_tac, InjectorTelemetry{std::nullopt, 285.0, false});
-    assert(rep_press.diagnosis == InjectionDiagnosis::PARTIAL_DELIVERY_OR_LINE_OBSTRUCTION);
-
-    // 2g. Low Cardiac Output / Venous Stasis
-    auto low_co_tac = make_synthetic_tac(twin, 42.0, 0.72, 8.0, 0.65);
-    auto rep_low_co = PatientDigitalTwin::diagnose(patient, ctp, low_co_tac);
-    assert(rep_low_co.diagnosis == InjectionDiagnosis::LOW_CARDIAC_OUTPUT_OR_VENOUS_STASIS);
-
-    // 2h. Timing mismatch (started 11s late, plus unsorted input order check)
-    auto late_tac = make_synthetic_tac(twin, 42.0, 1.0, -11.0, 1.0);
-    std::reverse(late_tac.begin(), late_tac.end());
-    auto rep_late = PatientDigitalTwin::diagnose(patient, ctp, late_tac);
-    assert(rep_late.diagnosis == InjectionDiagnosis::SCAN_TIMING_OR_BOLUS_TRACKING_MISMATCH);
-
-    // 2i. Elevated arterial baseline (e.g. 52 HU vs nominal 42 HU) should still classify NOMINAL
-    auto shifted_tac = make_synthetic_tac(twin, 42.0, 1.0, 0.0, 1.0);
-    for (auto& s : shifted_tac) s.hu += 10.0;
-    auto rep_shifted = PatientDigitalTwin::diagnose(patient, ctp, shifted_tac);
-    assert(rep_shifted.diagnosis == InjectionDiagnosis::NOMINAL_INJECTION);
-
-    std::cout << "ALL EXTENDED C++20 AI MODULE TESTS PASSED (Allergy ML + Digital Twin).\n";
+    std::cout << "ALL EXTENDED C++20 AI MODULE TESTS PASSED (allergy rules).\n";
     // Deterministic alternative order (no model score shown to clinicians).
     {
         using namespace ines::ai;

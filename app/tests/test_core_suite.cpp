@@ -26,14 +26,11 @@ namespace {
 using ines::ai::AllergyRecommender;
 using ines::ai::EpitopeGroup;
 using ines::ai::ExamType;
-using ines::ai::HemodynamicState;
 using ines::ai::InjectionDiagnosis;
 using ines::ai::InjectorTelemetry;
-using ines::ai::PatientDigitalTwin;
-using ines::ai::PatientTwinInput;
-using ines::ai::PlannedProtocolInput;
 using ines::ai::ReactionType;
 using ines::ai::TacSample;
+using ines::ai::TwinSurveillanceReport;
 using ines::domain::AuditLog;
 using ines::domain::DialyseType;
 using ines::domain::EvaluationRegle;
@@ -677,6 +674,10 @@ TEST(DatabaseStorageTests, PatientAndExamenRoundtripPreservesEvaluationsAndInjec
     inj.grade_ring_messmer_incident = 1;
     inj.incidents_description = "Érythème local modéré transitoire";
     inj.tac_samples = {{0.0, 42.0}, {10.0, 45.0}, {16.0, 185.0}, {25.0, 95.0}};
+    TwinSurveillanceReport legacy_twin{};  // record saved before the twin was removed (2026-12)
+    legacy_twin.diagnosis = InjectionDiagnosis::LOW_CARDIAC_OUTPUT_OR_VENOUS_STASIS;
+    legacy_twin.severity = "WARNING";
+    inj.twin_report = legacy_twin;
     ex.injection = inj;
 
     ASSERT_TRUE(db.save_examen(ex, "USR_MED_TEST", "Médecin (test)"));
@@ -695,6 +696,9 @@ TEST(DatabaseStorageTests, PatientAndExamenRoundtripPreservesEvaluationsAndInjec
     EXPECT_EQ(got.injection->numero_lot, "LOT-OMN350-2604A");
     EXPECT_TRUE(got.injection->incident_survenu);
     EXPECT_EQ(got.injection->tac_samples.size(), 4u);
+    ASSERT_TRUE(got.injection->twin_report.has_value());  // legacy twin data survives load/save
+    EXPECT_EQ(got.injection->twin_report->diagnosis, InjectionDiagnosis::LOW_CARDIAC_OUTPUT_OR_VENOUS_STASIS);
+    EXPECT_TRUE(db.verify_audit_chain());
 }
 
 TEST(DatabaseStorageTests, AuditHashChainDetectsTampering) {
@@ -723,7 +727,7 @@ TEST(DatabaseStorageTests, AuditHashChainDetectsTampering) {
 // 4. FhirAndAiIntegrationTests
 // ============================================================================
 
-TEST(FhirAndAiIntegrationTests, AllergyRecommenderAndDigitalTwinIntegration) {
+TEST(FhirAndAiIntegrationTests, AllergyRecommenderRules) {
     AllergyRecommender recommender;
     const auto recs = recommender.recommend(
         "OMNIPAQUE_350", 2, ReactionType::IGE_ALLERGIC, ExamType::CTP, false);
@@ -738,28 +742,6 @@ TEST(FhirAndAiIntegrationTests, AllergyRecommenderAndDigitalTwinIntegration) {
     EXPECT_EQ(med_it->guardrail_status, "BLOQUE_MEME_MOLECULE");
     EXPECT_DOUBLE_EQ(med_it->final_score, 0.0);
 
-    // Patient Digital Twin: Nominal vs Extravasation CRITICAL
-    const PatientTwinInput twin_patient{58.0, 'M', 72.0, 175.0, HemodynamicState::NORMAL, 42.0};
-    const PlannedProtocolInput twin_proto{"CTP", 50.0, 5.0, 350.0, 40.0, 16, 40.0};
-    const auto expected = PatientDigitalTwin::build_curve(twin_patient, twin_proto, 1.0);
-
-    std::vector<TacSample> nominal_samples;
-    nominal_samples.reserve(expected.times_s.size());
-    for (std::size_t i = 0; i < expected.times_s.size(); ++i) {
-        nominal_samples.push_back({expected.times_s[i], expected.expected_hu[i]});
-    }
-    const auto nominal_rep = PatientDigitalTwin::diagnose(twin_patient, twin_proto, nominal_samples);
-    EXPECT_EQ(nominal_rep.diagnosis, InjectionDiagnosis::NOMINAL_INJECTION);
-    EXPECT_EQ(nominal_rep.severity, "INFO");
-
-    const std::vector<TacSample> extrav_samples = {
-        {0.0, 42.0}, {8.0, 43.0}, {16.0, 45.0}, {24.0, 46.0}, {32.0, 44.0}, {40.0, 43.0}
-    };
-    const InjectorTelemetry extrav_telemetry{1.2, 310.0, true};
-    const auto extrav_rep =
-        PatientDigitalTwin::diagnose(twin_patient, twin_proto, extrav_samples, extrav_telemetry);
-    EXPECT_EQ(extrav_rep.diagnosis, InjectionDiagnosis::EXTRAVASATION_SUSPECTED);
-    EXPECT_EQ(extrav_rep.severity, "CRITICAL");
 }
 
 TEST(FhirAndAiIntegrationTests, FhirBundleCdsHooksAndCnpvExports) {
@@ -776,9 +758,7 @@ TEST(FhirAndAiIntegrationTests, FhirBundleCdsHooksAndCnpvExports) {
     ASSERT_TRUE(RulesEngine::validate_examen(ex, ex.evaluations, doc, kNowTimestampIso));
     ex.signature_sha256 = ines::interop::compute_sha256_hex("EX_FHIR_01|signed");
 
-    // Attach Digital Twin extravasation report & adverse incident
-    const PatientTwinInput twin_patient{58.0, 'M', 72.0, 175.0, HemodynamicState::NORMAL, 42.0};
-    const PlannedProtocolInput twin_proto{"CTP", 50.0, 5.0, 350.0, 40.0, 16, 40.0};
+    // Record saved before 2026-12 (twin removed since): its twin report must still export unchanged.
     const std::vector<TacSample> extrav_samples = {
         {0.0, 42.0}, {8.0, 43.0}, {16.0, 45.0}, {24.0, 44.0}
     };
@@ -796,8 +776,13 @@ TEST(FhirAndAiIntegrationTests, FhirBundleCdsHooksAndCnpvExports) {
     inj.grade_ring_messmer_incident = 2;
     inj.incidents_description = "Extravasation au pli du coude";
     inj.tac_samples = extrav_samples;
-    inj.twin_report = PatientDigitalTwin::diagnose(
-        twin_patient, twin_proto, extrav_samples, InjectorTelemetry{1.2, 310.0, true});
+    inj.injector_telemetry = InjectorTelemetry{1.2, 310.0, true};
+    TwinSurveillanceReport legacy{};
+    legacy.diagnosis = InjectionDiagnosis::EXTRAVASATION_SUSPECTED;
+    legacy.severity = "CRITICAL";
+    legacy.confidence = 0.9;
+    legacy.recommended_actions = {"Arrêter l'injection"};
+    inj.twin_report = legacy;
     ex.injection = inj;
 
     AuditLog log;

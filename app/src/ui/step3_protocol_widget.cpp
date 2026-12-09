@@ -719,7 +719,8 @@ void Step3ProtocolWidget::set_alert_highlights(
     }
 
     // Banner: every point to check, here or on another step (red first).
-    static const char* const where[] = {"Étape 1 · Patient", "Étape 2 · Produit", "Ici"};
+    static const char* const where[] = {"Étape 1 · Patient", "Étape 2 · Produit", "Ici",
+                                        "Étape 4 · Vérification et signature", "Étape 5 · Injection et suivi"};
     QStringList lines;
     bool any_block = false;
     for (const auto& [etape, s] : points) {
@@ -729,7 +730,8 @@ void Step3ProtocolWidget::set_alert_highlights(
                      .arg(bloq ? QStringLiteral("#B42318") : QStringLiteral("#D97706"),
                           QString::fromStdString(s.code),
                           QString::fromStdString(s.message.substr(0, s.message.find(". "))).toHtmlEscaped(),
-                          QString::fromUtf8(where[etape]));
+                          (etape == 3 && !bloq) ? QStringLiteral("Étape 4 · à confirmer avec un motif")
+                                                : QString::fromUtf8(where[etape]));
     }
     // Proposed fixes: the clinician clicks to apply; rules re-run through protocol_changed().
     auto* bar = static_cast<QHBoxLayout*>(fix_bar_->layout());

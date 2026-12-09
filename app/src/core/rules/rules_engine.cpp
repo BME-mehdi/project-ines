@@ -523,7 +523,9 @@ bool evaluate_rule_code(const std::string& code, const EvalContext& ctx) {
         return examen.injection.has_value() && examen.injection->incident_survenu;
     }
     if (code == "R-TRA-03") {
-        if (examen.workflow_step != "TRACABILITE") {
+        // Step-5 sign-off: lot and volume are entered after signature, so it never applies before it.
+        const bool signe = examen.statut == StatutExamen::VALIDE || examen.statut == StatutExamen::INJECTE;
+        if (!signe || examen.workflow_step != "TRACABILITE") {
             return false;
         }
         if (!examen.injection.has_value()) {

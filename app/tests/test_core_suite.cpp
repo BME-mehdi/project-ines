@@ -979,7 +979,8 @@ TEST(AlertTargetTests, UnresolvedAlertsOutlineTheirFields) {
         ev("R-DAT-01", NiveauAlerte::BLOQUANTE),               // missing data -> red catheter wins over yellow
         ev("R-PAR-07", NiveauAlerte::AVERTISSEMENT, true),     // maintained with motif -> no highlight
         ev("R-PAR-03", NiveauAlerte::INFORMATION),             // information -> no highlight
-        ev("R-REN-03", NiveauAlerte::AVERTISSEMENT),           // renal -> patient step
+        ev("R-REN-02", NiveauAlerte::AVERTISSEMENT),           // stale creatinine -> patient step
+        ev("R-REN-03", NiveauAlerte::AVERTISSEMENT),           // clinical judgement -> no field, step 4
     });
     ASSERT_TRUE(h.count(Cible::DEBIT));
     EXPECT_EQ(h.at(Cible::DEBIT).niveau, NiveauAlerte::BLOQUANTE);
@@ -999,7 +1000,14 @@ TEST(AlertTargetTests, UnresolvedAlertsOutlineTheirFields) {
     EXPECT_EQ(pts[0].second.code, "R-PAR-01");
     EXPECT_EQ(pts[0].first, 2);
     EXPECT_EQ(pts[2].second.code, "R-MED-01");
-    EXPECT_EQ(pts[2].first, 0);
+    EXPECT_EQ(pts[2].first, 3);  // confirmed with a motif at step 4, nothing to change on step 1
+
+    // A blocking alert with no input to fix is still listed, with the step that handles it.
+    const auto sig = ines::workflow::points_a_verifier({ev("R-TUN-03", NiveauAlerte::BLOQUANTE),
+                                                        ev("R-TRA-03", NiveauAlerte::BLOQUANTE)});
+    ASSERT_EQ(sig.size(), 2u);
+    EXPECT_EQ(sig[0].first, 3);
+    EXPECT_EQ(sig[1].first, 4);
 }
 
 // Proposed fixes must actually clear the alerts they answer once applied.
@@ -1020,7 +1028,9 @@ TEST(PropositionTests, ApplyingProposedFixesClearsProtocolBlocks) {
     ASSERT_TRUE(fired("R-PAR-04"));
     // Proposals agree with each other: the catheter is sized for the corrected flow (3 mL/s -> protocol's 20 G).
     for (const auto& p : ines::workflow::propositions(ex, evals)) {
-        if (p.action == Action::CATHETER) EXPECT_EQ(static_cast<int>(p.valeur), 20);
+        if (p.action == Action::CATHETER) {
+            EXPECT_EQ(static_cast<int>(p.valeur), 20);
+        }
     }
 
     // Apply until nothing mechanical is left to propose (each step re-evaluates, as the UI does).
@@ -1047,4 +1057,20 @@ TEST(PropositionTests, ClinicalJudgementAlertsGetNoAutomaticFix) {
     EvaluationRegle metformin = renal;
     metformin.regle_code = "R-MED-01";
     EXPECT_TRUE(ines::workflow::propositions(ex, {renal, metformin}).empty());
+}
+
+// Bug (user report): an unsigned exam left at stage TRACABILITE was blocked forever by R-TRA-03 (lot number),
+// which belongs to step 5 and cannot be filled before signature. It applies only once signed.
+TEST(RulesEngineTests, TraceabilitySignOffOnlyAppliesAfterSignature) {
+    const RulesEngine engine = load_canonical_engine();
+    Examen ex = make_base_ctp_exam();
+    ex.workflow_step = "TRACABILITE";
+    for (auto st : {StatutExamen::BROUILLON, StatutExamen::BLOQUE, StatutExamen::A_VALIDER}) {
+        ex.statut = st;
+        const auto evals = engine.evaluate(ex, kTodayIso);
+        EXPECT_FALSE(std::any_of(evals.begin(), evals.end(), [](const auto& e) { return e.regle_code == "R-TRA-03"; }));
+    }
+    ex.statut = StatutExamen::VALIDE;
+    const auto evals = engine.evaluate(ex, kTodayIso);
+    EXPECT_TRUE(std::any_of(evals.begin(), evals.end(), [](const auto& e) { return e.regle_code == "R-TRA-03"; }));
 }

@@ -276,7 +276,11 @@ void MainWindow::refresh_decision_panel() {
     const auto& evals = examen_.evaluations;
     const std::string v = ines::vignette::verdict(evals);
     struct Look { const char* text; const char* fg; const char* bg; };
-    const Look look = v == "CONTRE_INDIQUE" ? Look{"Alerte bloquante : injection impossible en l'état", "#991B1B", "#FEE2E2"}
+    const bool injecte = examen_.statut == ines::domain::StatutExamen::INJECTE;
+    const bool signe = examen_.statut == ines::domain::StatutExamen::VALIDE || injecte;
+    const Look look = injecte ? Look{"Injection tracée : suivi à l'étape 5", "#1E40AF", "#DBEAFE"}
+                    : signe   ? Look{"Prescription signée : lot et volume à saisir à l'étape 5", "#1E40AF", "#DBEAFE"}
+                    : v == "CONTRE_INDIQUE" ? Look{"Alerte bloquante : injection impossible en l'état", "#991B1B", "#FEE2E2"}
                     : v == "PRECAUTIONS"    ? Look{"Avertissement(s) : un motif sera demandé à la signature", "#92400E", "#FEF3C7"}
                                             : Look{"Aucune alerte bloquante ni avertissement", "#166534", "#DCFCE7"};
     decision_verdict_->setText(QString::fromUtf8(look.text));
@@ -968,6 +972,7 @@ void MainWindow::reevaluate_rules() {
         return;
     }
 
+    examen_.workflow_step = "VERIFICATION";  // editable again: not (or no longer) at the traceability stage
     examen_.evaluations = rules_engine_.evaluate(examen_, today_iso_date());
 
     const bool blocked = std::any_of(
@@ -1034,15 +1039,20 @@ void MainWindow::update_stepper_styles(int active_step) {
     // After step 4 has been opened, outline the fields its alerts point at, and the steps that hold them.
     const bool locked = examen_.statut == ines::domain::StatutExamen::VALIDE ||
                         examen_.statut == ines::domain::StatutExamen::INJECTE;
-    const auto highlights = (verification_seen_ && !locked)
-                                ? ines::workflow::surlignages(examen_.evaluations)
-                                : std::map<ines::workflow::Cible, ines::workflow::Surlignage>{};
-    step3_->set_alert_highlights(highlights, (verification_seen_ && !locked)
-                                                 ? ines::workflow::points_a_verifier(examen_.evaluations)
-                                                 : std::vector<std::pair<int, ines::workflow::Surlignage>>{},
-                                 (verification_seen_ && !locked)
-                                     ? ines::workflow::propositions(examen_, examen_.evaluations)
-                                     : std::vector<ines::workflow::Proposition>{});
+    // Protocol fields are outlined live (their defaults are valid, so red means a value just entered is wrong).
+    // Patient/product/signature points wait until step 4 has been opened, so a new request is not flooded.
+    std::map<ines::workflow::Cible, ines::workflow::Surlignage> highlights;
+    std::vector<std::pair<int, ines::workflow::Surlignage>> points;
+    std::vector<ines::workflow::Proposition> fixes;
+    if (!locked) {
+        for (const auto& [c, s] : ines::workflow::surlignages(examen_.evaluations))
+            if (verification_seen_ || ines::workflow::etape_de(c) == 2) highlights.emplace(c, s);
+        for (const auto& pt : ines::workflow::points_a_verifier(examen_.evaluations))
+            if (verification_seen_ || pt.first == 2) points.push_back(pt);
+        for (const auto& f : ines::workflow::propositions(examen_, examen_.evaluations))
+            if (verification_seen_ || f.action != ines::workflow::Action::ALLER_ETAPE) fixes.push_back(f);
+    }
+    step3_->set_alert_highlights(highlights, points, fixes);
     std::array<int, 3> step_level{};  // 0 none, 1 avertissement, 2 bloquante
     for (const auto& [cible, s] : highlights) {
         auto& lvl = step_level[static_cast<std::size_t>(ines::workflow::etape_de(cible))];
@@ -1197,6 +1207,13 @@ bool MainWindow::capture_screens(const ines::domain::Examen& examen, const QStri
     // "Modifier le protocole": back on step 3 with step 4 seen, the fields to check are outlined.
     show_step(2);
     shoot(this, QStringLiteral("3_protocole_a_verifier"));
+    // Same path as clicking each "Corrections proposées" button (protocol fixes only), then the result.
+    for (int round = 0; round < 3; ++round) {
+        for (const auto& f : ines::workflow::propositions(examen_, examen_.evaluations))
+            if (f.action != ines::workflow::Action::ALLER_ETAPE) step3_->apply_fix(f);
+        QCoreApplication::processEvents();
+    }
+    shoot(this, QStringLiteral("3_protocole_corrige"));
     show_step(3);
 
     // Override view: every Avertissement acknowledged with identity + rationale (synthetic).

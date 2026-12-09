@@ -39,12 +39,12 @@ inline std::vector<Cible> cibles_de(const std::string& code) {
         {"R-ALL-02", {Cible::PRODUIT}},
         {"R-DAT-01", {Cible::PATIENT, Cible::PRODUIT, Cible::CATHETER}},  // missing age/weight, product or catheter
         {"R-TUN-01", {Cible::PATIENT}},                                   // consent
+        {"R-REN-01", {Cible::PATIENT}},                                   // creatinine to enter
+        {"R-REN-02", {Cible::PATIENT}},                                   // creatinine too old
     };
     if (const auto it = table.find(code); it != table.end()) return it->second;
-    // Renal, medication, delay, pregnancy and other patient-history rules point at step 1.
-    for (const char* prefix : {"R-REN-", "R-MED-", "R-DEL-", "R-PRG-", "R-ALL-", "R-DOS-"}) {
-        if (code.rfind(prefix, 0) == 0) return {Cible::PATIENT};
-    }
+    // Clinical-judgement warnings (renal risk, metformin, delay, pregnancy...) have no input to change:
+    // they are confirmed with a motif at step 4.
     return {};
 }
 
@@ -54,7 +54,8 @@ struct Surlignage {
     std::string code;
 };
 
-/// Every alert still to act on that points at a step-1..3 input, with the step it is on (banner list).
+/// Every alert still to act on, with the step that handles it (banner list): 0-2 for an input on steps 1-3,
+/// 3 for signature-level rules, 4 for traceability (R-TRA-*). Information is never listed.
 inline std::vector<std::pair<int, Surlignage>> points_a_verifier(const std::vector<domain::EvaluationRegle>& evals) {
     using domain::NiveauAlerte;
     std::vector<std::pair<int, Surlignage>> out;
@@ -63,9 +64,12 @@ inline std::vector<std::pair<int, Surlignage>> points_a_verifier(const std::vect
             const bool a_traiter = ev.niveau == NiveauAlerte::BLOQUANTE ||
                                    (ev.niveau == NiveauAlerte::AVERTISSEMENT && !ev.acquittee);
             const auto cibles = cibles_de(ev.regle_code);
-            if (!a_traiter || cibles.empty() || (ev.niveau == NiveauAlerte::BLOQUANTE) != bloquantes) continue;
-            int etape = 0;  // the latest step it concerns (protocol fields win: that is where the user is)
-            for (Cible c : cibles) etape = std::max(etape, etape_de(c));
+            if (!a_traiter || (ev.niveau == NiveauAlerte::BLOQUANTE) != bloquantes) continue;
+            int etape = ev.regle_code.rfind("R-TRA-", 0) == 0 ? 4 : 3;  // no input to fix: handled at step 4 or 5
+            if (!cibles.empty()) {
+                etape = 0;  // the latest step it concerns (protocol fields win: that is where the user is)
+                for (Cible c : cibles) etape = std::max(etape, etape_de(c));
+            }
             out.push_back({etape, {ev.niveau, ev.message_fr, ev.regle_code}});
         }
     }

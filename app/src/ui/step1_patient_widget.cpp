@@ -1,4 +1,5 @@
 #include "ui/step1_patient_widget.hpp"
+#include "ui/ui_helpers.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
@@ -197,8 +198,9 @@ void Step1PatientWidget::setup_ui() {
     name_edit_->setPlaceholderText(QStringLiteral("Nom et prénom"));
 
     age_spin_ = new QSpinBox(id_group);
-    age_spin_->setRange(0, 120);
-    age_spin_->setValue(58);
+    age_spin_->setRange(-1, 120);
+    age_spin_->setSpecialValueText(QStringLiteral("À saisir"));  // -1 = not entered (no fake default)
+    age_spin_->setValue(-1);
     age_spin_->setSuffix(QStringLiteral(" ans"));
 
     sexe_combo_ = new QComboBox(id_group);
@@ -206,9 +208,10 @@ void Step1PatientWidget::setup_ui() {
     sexe_combo_->addItem(QStringLiteral("Féminin (F)"), static_cast<int>(ines::domain::Sexe::FEMININ));
 
     weight_spin_ = new QDoubleSpinBox(id_group);
-    weight_spin_->setRange(1.0, 350.0);
+    weight_spin_->setRange(0.0, 350.0);
     weight_spin_->setDecimals(1);
-    weight_spin_->setValue(72.0);
+    weight_spin_->setSpecialValueText(QStringLiteral("À saisir"));  // 0 = not entered
+    weight_spin_->setValue(0.0);
     weight_spin_->setSuffix(QStringLiteral(" kg"));
 
     height_known_chk_ = new QCheckBox(QStringLiteral("Taille renseignée :"), id_group);
@@ -256,7 +259,7 @@ void Step1PatientWidget::setup_ui() {
     creat_spin_->setValue(85.0);
     creat_spin_->setSuffix(QStringLiteral(" µmol/L"));
 
-    dosage_date_edit_ = new QDateEdit(QDate::currentDate(), renal_group);
+    dosage_date_edit_ = new QDateEdit(today(), renal_group);
     dosage_date_edit_->setCalendarPopup(true);
     dosage_date_edit_->setDisplayFormat(QStringLiteral("yyyy-MM-dd"));
 
@@ -525,14 +528,14 @@ void Step1PatientWidget::setup_ui() {
     });
     connect(dosage_date_edit_, &QDateEdit::dateChanged, this, [this](const QDate& d) {
         const QSignalBlocker blocker(age_jours_spin_);
-        const int days = static_cast<int>(std::max<qint64>(0, d.daysTo(QDate::currentDate())));
+        const int days = static_cast<int>(std::max<qint64>(0, d.daysTo(today())));
         age_jours_spin_->setValue(days);
         update_renal_display();
         notify_changed();
     });
     connect(age_jours_spin_, &QSpinBox::valueChanged, this, [this](int days) {
         const QSignalBlocker blocker(dosage_date_edit_);
-        dosage_date_edit_->setDate(QDate::currentDate().addDays(-days));
+        dosage_date_edit_->setDate(today().addDays(-days));
         update_renal_display();
         notify_changed();
     });
@@ -623,7 +626,7 @@ void Step1PatientWidget::load_patient(const ines::domain::Patient& p) {
     }
     {
         const QSignalBlocker b(age_spin_);
-        age_spin_->setValue(std::clamp(p.age_ans, 0, 120));
+        age_spin_->setValue(std::clamp(p.age_ans, -1, 120));
     }
     {
         const QSignalBlocker b(sexe_combo_);
@@ -632,7 +635,7 @@ void Step1PatientWidget::load_patient(const ines::domain::Patient& p) {
     }
     {
         const QSignalBlocker b(weight_spin_);
-        weight_spin_->setValue(std::clamp(p.poids_kg, 1.0, 350.0));
+        weight_spin_->setValue(std::clamp(p.poids_kg, 0.0, 350.0));
     }
     {
         const QSignalBlocker b1(height_known_chk_);
@@ -669,12 +672,12 @@ void Step1PatientWidget::load_patient(const ines::domain::Patient& p) {
             QString::fromStdString(br.date_dosage_iso).left(10), Qt::ISODate);
         if (parsed_date.isValid()) {
             dosage_date_edit_->setDate(parsed_date);
-            const qint64 diff = parsed_date.daysTo(QDate::currentDate());
+            const qint64 diff = parsed_date.daysTo(today());
             age_jours_spin_->setValue(diff > 0 ? static_cast<int>(diff) : std::max(0, br.age_jours));
         } else {
             const int age_d = std::max(0, br.age_jours);
             age_jours_spin_->setValue(age_d);
-            dosage_date_edit_->setDate(QDate::currentDate().addDays(-age_d));
+            dosage_date_edit_->setDate(today().addDays(-age_d));
         }
     }
 

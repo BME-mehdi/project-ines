@@ -3,6 +3,9 @@
 #include <sqlite3.h>
 
 #include <QCryptographicHash>
+#include <QMessageAuthenticationCode>
+#include <QRandomGenerator>
+#include <QStringList>
 #include <QDate>
 #include <QDateTime>
 #include <QFile>
@@ -12,6 +15,7 @@
 #include <QString>
 #include <QUuid>
 
+#include <algorithm>
 #include <filesystem>
 #include <stdexcept>
 #include <utility>
@@ -1188,13 +1192,78 @@ bool Database::table_is_empty(const char* table_name) const {
     return true;
 }
 
-std::string Database::hash_password(const std::string& password,
-                                    const std::string& salt) {
-    const std::string salted = salt + ":" + password;
-    return QCryptographicHash::hash(QByteArray::fromStdString(salted),
-                                  QCryptographicHash::Sha256)
+namespace {
+// ponytail: 100k keeps login ~0.4 s with Qt's software SHA-256 (OWASP 2023 suggests 600k). The count is stored
+// in each hash, so raising it later only affects new/changed passwords.
+constexpr int kPbkdf2Iterations = 100000;
+constexpr int kMaxLoginFailures = 5;
+constexpr auto kLockoutDuration = std::chrono::minutes(15);
+constexpr const char* kHashScheme = "pbkdf2-sha256";
+} // namespace
+
+std::string pbkdf2_sha256_hex(const std::string& password, const std::string& salt, int iterations) {
+    QMessageAuthenticationCode mac(QCryptographicHash::Sha256, QByteArray::fromStdString(password));
+    mac.addData(QByteArray::fromStdString(salt) + QByteArray("\x00\x00\x00\x01", 4));  // block index 1
+    QByteArray u = mac.result();
+    QByteArray t = u;
+    for (int i = 1; i < iterations; ++i) {
+        mac.reset();
+        mac.addData(u);
+        u = mac.result();
+        for (int k = 0; k < t.size(); ++k) t[k] = static_cast<char>(t[k] ^ u[k]);
+    }
+    return t.toHex().toStdString();
+}
+
+std::string make_password_hash(const std::string& password) {
+    QByteArray salt(16, Qt::Uninitialized);
+    QRandomGenerator::system()->generate(reinterpret_cast<quint32*>(salt.data()),
+                                         reinterpret_cast<quint32*>(salt.data() + salt.size()));
+    const std::string salt_hex = salt.toHex().toStdString();
+    return std::string(kHashScheme) + "$" + std::to_string(kPbkdf2Iterations) + "$" + salt_hex + "$" +
+           pbkdf2_sha256_hex(password, salt_hex, kPbkdf2Iterations);
+}
+
+namespace {
+bool constant_time_equal(const std::string& a, const std::string& b) {
+    if (a.size() != b.size()) return false;
+    unsigned diff = 0;
+    for (std::size_t i = 0; i < a.size(); ++i) diff |= static_cast<unsigned char>(a[i] ^ b[i]);
+    return diff == 0;
+}
+} // namespace
+
+bool verify_password(const std::string& password, const std::string& stored) {
+    const QStringList parts = QString::fromStdString(stored).split(QLatin1Char('$'));
+    if (parts.size() != 4 || parts[0] != QLatin1String(kHashScheme)) return false;
+    bool ok = false;
+    const int iterations = parts[1].toInt(&ok);
+    if (!ok || iterations < 1000 || iterations > 10'000'000) return false;  // a tampered row must not hang login
+    return constant_time_equal(pbkdf2_sha256_hex(password, parts[2].toStdString(), iterations), parts[3].toStdString());
+}
+
+std::optional<std::string> password_policy_error(const std::string& password, const std::string& login) {
+    const QString pwd = QString::fromStdString(password);
+    if (!login.empty() && pwd.contains(QString::fromStdString(login), Qt::CaseInsensitive))
+        return std::string("Le mot de passe ne doit pas contenir l'identifiant.");
+    if (pwd.size() < 12) return std::string("Le mot de passe doit contenir au moins 12 caractères.");
+    const bool letter = std::any_of(pwd.begin(), pwd.end(), [](QChar c) { return c.isLetter(); });
+    const bool digit = std::any_of(pwd.begin(), pwd.end(), [](QChar c) { return c.isDigit(); });
+    if (!letter || !digit) return std::string("Le mot de passe doit contenir au moins une lettre et un chiffre.");
+    return std::nullopt;
+}
+
+std::string Database::legacy_sha256_hash(const std::string& password) {
+    const std::string salted = "ines_tunisia_2026:" + password;
+    return QCryptographicHash::hash(QByteArray::fromStdString(salted), QCryptographicHash::Sha256)
         .toHex()
         .toStdString();
+}
+
+bool Database::is_login_locked(const std::string& login) const {
+    const auto it = login_failures_.find(login);
+    return it != login_failures_.end() && it->second.count >= kMaxLoginFailures &&
+           std::chrono::steady_clock::now() - it->second.last < kLockoutDuration;
 }
 
 std::optional<domain::Utilisateur> Database::authenticate(const std::string& login,
@@ -1217,12 +1286,40 @@ std::optional<domain::Utilisateur> Database::authenticate(const std::string& log
         }
     }
 
-    const std::string candidate_hash = hash_password(password);
+    if (is_login_locked(login)) {
+        return std::nullopt;  // LOGIN_LOCKED was audited once, when the lock started
+    }
+
+    if (!found.has_value() || !found->actif) {
+        (void)pbkdf2_sha256_hex(password, "timing-equaliser", kPbkdf2Iterations);  // same delay as a real check
+    }
+    const bool legacy_match = found.has_value() &&
+                              constant_time_equal(found->mot_de_passe_hash, legacy_sha256_hash(password));
     if (found.has_value() && found->actif &&
-        found->mot_de_passe_hash == candidate_hash) {
+        (legacy_match || verify_password(password, found->mot_de_passe_hash))) {
+        login_failures_.erase(login);
+        if (legacy_match) {  // upgrade the stored hash now that we hold the clear password
+            found->mot_de_passe_hash = make_password_hash(password);
+            Stmt up(db_, "UPDATE utilisateurs SET mot_de_passe_hash = ? WHERE id = ?;");
+            up.bind_text(1, found->mot_de_passe_hash);
+            up.bind_text(2, found->id);
+            up.exec_done();
+        }
         append_audit(found->id, found->nom, "LOGIN_SUCCESS", "UTILISATEUR",
                      found->id, "Authentification réussie pour " + login);
         return found;
+    }
+
+    if (found.has_value()) {  // only real accounts: unknown logins must not grow the map
+        auto& failures = login_failures_[login];
+        const auto now = std::chrono::steady_clock::now();
+        if (failures.count > 0 && now - failures.last >= kLockoutDuration) failures.count = 0;  // stale failures expire
+        failures.count += 1;
+        failures.last = now;
+        if (failures.count == kMaxLoginFailures) {
+            append_audit(found->id, found->nom, "LOGIN_LOCKED", "UTILISATEUR", login,
+                         "Compte verrouillé 15 min après 5 échecs pour " + login);
+        }
     }
 
     const std::string actor_id = found.has_value() ? found->id : "ANONYMOUS";
@@ -1235,97 +1332,9 @@ std::optional<domain::Utilisateur> Database::authenticate(const std::string& log
     return std::nullopt;
 }
 
-void Database::seed_defaults(const std::string& products_json_path) {
+void Database::seed_product_catalog(const std::string& products_json_path) {
     bool seeded_any = false;
     TxGuard tx(db_);
-
-    if (table_is_empty("utilisateurs")) {
-        const domain::Utilisateur demos[] = {
-            {"USR_DR_DKHIL", "Dr DKHIL (Radiologue)", "dr.dkhil",
-             hash_password("Radiologie2026!"), domain::Role::MEDECIN, true},
-            {"USR_TECH_RADIO", "Technicien TDM", "tech.radio",
-             hash_password("Manip2026!"), domain::Role::TECHNICIEN, true},
-            {"USR_ADMIN_SIH", "Administrateur SIH", "admin.sih",
-             hash_password("Admin2026!"), domain::Role::ADMIN, true},
-        };
-        for (const auto& u : demos) {
-            Stmt st(db_,
-                    "INSERT INTO utilisateurs (id, nom, login, mot_de_passe_hash, role, actif) "
-                    "VALUES (?, ?, ?, ?, ?, ?);");
-            st.bind_text(1, u.id);
-            st.bind_text(2, u.nom);
-            st.bind_text(3, u.login);
-            st.bind_text(4, u.mot_de_passe_hash);
-            st.bind_text(5, domain::to_string(u.role));
-            st.bind_bool(6, u.actif);
-            st.exec_done();
-        }
-        seeded_any = true;
-    }
-
-    if (table_is_empty("patients")) {
-        const std::string date_10d =
-            QDate::currentDate().addDays(-10).toString(Qt::ISODate).toStdString();
-        const std::string date_3d =
-            QDate::currentDate().addDays(-3).toString(Qt::ISODate).toStdString();
-
-        // Patient 1: Slide 4 reference (CKD-EPI 2021 = 75.24 mL/min/1.73m^2)
-        domain::Patient p1;
-        p1.id = "PAT_001";
-        p1.identifiant_patient = "IPP-TN-2026-0001";
-        p1.nom_complet = "M. Ben Ali";
-        p1.age_ans = 58;
-        p1.sexe = domain::Sexe::MASCULIN;
-        p1.poids_kg = 72.0;
-        p1.taille_cm = 175.0;
-        p1.dossier.id = "DOS_001";
-        p1.dossier.consentement_patient_ou_tuteur = true;
-        p1.dossier.hypertension = true;
-        p1.dossier.diabete = true;
-        p1.dossier.metformine = true;
-        p1.dossier.bilan_renal.id = "BIL_001";
-        p1.dossier.bilan_renal.date_dosage_iso = date_10d;
-        p1.dossier.bilan_renal.age_jours = 10;
-        p1.dossier.bilan_renal.creatinine_umol_l = 100.0;
-        p1.dossier.bilan_renal.edfg_relatif = 75.24;
-        p1.dossier.bilan_renal.edfg_absolu = 81.36;
-        p1.dossier.bilan_renal.formule = domain::FormuleEDFG::CKD_EPI_2021_ADULTE;
-        p1.dossier.allergie.id = "ALL_001";
-        p1.dossier.allergie.hypersensibilite_iode_documentee = false;
-        save_patient_internal(p1);
-
-        // Patient 2: Grade 2 Omnipaque 350 allergy + stage 4 renal impairment (185 umol/L)
-        domain::Patient p2;
-        p2.id = "PAT_002";
-        p2.identifiant_patient = "IPP-TN-2026-0002";
-        p2.nom_complet = "Mme Trabelsi";
-        p2.age_ans = 68;
-        p2.sexe = domain::Sexe::FEMININ;
-        p2.poids_kg = 64.0;
-        p2.taille_cm = 160.0;
-        p2.dossier.id = "DOS_002";
-        p2.dossier.consentement_patient_ou_tuteur = true;
-        p2.dossier.hypertension = true;
-        p2.dossier.pathologie_renale_connue = true;
-        p2.dossier.bilan_renal.id = "BIL_002";
-        p2.dossier.bilan_renal.date_dosage_iso = date_3d;
-        p2.dossier.bilan_renal.age_jours = 3;
-        p2.dossier.bilan_renal.creatinine_umol_l = 185.0;
-        p2.dossier.bilan_renal.edfg_relatif = 25.32;
-        p2.dossier.bilan_renal.edfg_absolu = 24.68;
-        p2.dossier.bilan_renal.formule = domain::FormuleEDFG::CKD_EPI_2021_ADULTE;
-        p2.dossier.allergie.id = "ALL_002";
-        p2.dossier.allergie.hypersensibilite_iode_documentee = true;
-        p2.dossier.allergie.culprit_product_id = "OMNIPAQUE_350";
-        p2.dossier.allergie.culprit_molecule = "iohexol";
-        p2.dossier.allergie.grade_ring_messmer = 2;
-        p2.dossier.allergie.reaction_type = ai::ReactionType::IGE_ALLERGIC;
-        p2.dossier.allergie.reaction_description =
-            "Urticaire généralisée et bronchospasme modéré après Omnipaque 350 (Grade 2)";
-        save_patient_internal(p2);
-
-        seeded_any = true;
-    }
 
     if (table_is_empty("produits_contraste")) {
         auto products = parse_products_json_file(products_json_path);
@@ -1339,8 +1348,8 @@ void Database::seed_defaults(const std::string& products_json_path) {
     }
 
     if (seeded_any) {
-        append_audit("SYSTEM", "Système INES", "SEED_DEFAULTS", "DATABASE",
-                     "SEED", "Initialisation des comptes, patients et produits PCT");
+        append_audit("SYSTEM", "Système INES", "SEED_CATALOG", "DATABASE",
+                     "SEED", "Chargement du catalogue des produits de contraste");
     }
 
     tx.commit();
@@ -1385,9 +1394,21 @@ bool Database::upsert_user(const domain::Utilisateur& u,
         }
     }
 
+    // Never leave the service without an active administrator (no recovery path otherwise).
+    if (!(u.role == domain::Role::ADMIN && u.actif)) {
+        Stmt admins(db_, "SELECT COUNT(*) FROM utilisateurs WHERE role = 'ADMIN' AND actif = 1 AND id <> ?;");
+        admins.bind_text(1, u.id);
+        Stmt self(db_, "SELECT 1 FROM utilisateurs WHERE id = ? AND role = 'ADMIN' AND actif = 1;");
+        self.bind_text(1, u.id);
+        const bool was_active_admin = self.step() == SQLITE_ROW;
+        if (was_active_admin && admins.step() == SQLITE_ROW && admins.col_int64(0) == 0) {
+            return false;
+        }
+    }
+
     std::string effective_hash = u.mot_de_passe_hash;
     if (!raw_password_if_new.empty()) {
-        effective_hash = hash_password(raw_password_if_new);
+        effective_hash = make_password_hash(raw_password_if_new);
     } else if (effective_hash.empty() && exists) {
         effective_hash = existing_hash;
     }

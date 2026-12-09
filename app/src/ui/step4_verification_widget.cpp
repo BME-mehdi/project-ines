@@ -592,7 +592,7 @@ void Step4VerificationWidget::update_summary_header() {
             QStringLiteral("Signature réservée à un médecin actif "
                            "(utilisateur actuel : %1 — %2).")
                 .arg(QString::fromStdString(current_user_.nom),
-                     QString::fromStdString(ines::domain::to_string(current_user_.role))));
+                     QString::fromStdString(ines::domain::libelle(current_user_.role))));
     }
 }
 

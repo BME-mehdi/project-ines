@@ -15,6 +15,7 @@
 #include "core/storage/database.hpp"
 #include "ui/login_dialog.hpp"
 #include "ui/main_window.hpp"
+#include "ui/ui_helpers.hpp"
 #include "core/math/clinical_math.hpp"
 #include "core/vignette/vignette.hpp"
 
@@ -154,7 +155,7 @@ QString clinical_light_stylesheet() {
 int run_capture(const std::string& vignette_path, const QString& outdir) {
     const std::string data_dir = resolve_runtime_data_dir();
     ines::storage::Database db(":memory:");
-    db.seed_defaults(data_dir + "/products_tunisia.json");
+    db.seed_product_catalog(data_dir + "/products_tunisia.json");
     std::string err;
     const auto v = ines::vignette::load_vignette(vignette_path,
                                                  ines::storage::load_products_from_json(data_dir + "/products_tunisia.json"),
@@ -164,13 +165,14 @@ int run_capture(const std::string& vignette_path, const QString& outdir) {
         return 2;
     }
     ines::domain::Utilisateur user;
-    user.id = "USR_DEMO";
-    user.nom = "Démo (synthétique)";
-    user.login = "demo";
+    user.id = "USR_CAPTURE";
+    user.nom = "Médecin (synthétique)";  // --capture only: offscreen screenshots for the deck, in-memory DB
+    user.login = "capture";
     user.role = ines::domain::Role::MEDECIN;
     ines::ui::MainWindow win(db, user, data_dir);
     win.resize(1280, 720);
     win.show();
+    ines::ui::pinned_today() = QDate::fromString(QString::fromStdString(v->today), Qt::ISODate);
     return win.capture_screens(v->examen, outdir, QString::fromStdString(v->id)) ? 0 : 1;
 }
 
@@ -206,7 +208,11 @@ int main(int argc, char* argv[]) {
 
     try {
         ines::storage::Database db(db_path);
-        db.seed_defaults(data_dir + "/products_tunisia.json");
+        db.seed_product_catalog(data_dir + "/products_tunisia.json");
+
+        if (db.list_users().empty() && !ines::ui::create_first_admin(db)) {
+            return 0;  // installation cancelled: nothing to log into
+        }
 
         while (true) {
             ines::ui::LoginDialog login_dlg(db);

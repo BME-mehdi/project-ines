@@ -328,3 +328,12 @@ TEST(RenalFhir, CarePlanFollowUpAndCaAkiExported) {
 }
 
 } // namespace
+
+// Production: age not entered yet (-1, "À saisir") must give "no eGFR", never throw.
+TEST(RenalTests, UnknownAgeGivesNoEgfrInsteadOfThrowing) {
+    ines::domain::Examen ex;
+    ex.patient.age_ans = -1;
+    ex.patient.dossier.bilan_renal.creatinine_umol_l = 230.7;
+    ex.patient.dossier.bilan_renal.edfg_relatif.reset();
+    EXPECT_NO_THROW({ EXPECT_FALSE(ines::renal::dfg_relatif(ex).has_value()); });
+}

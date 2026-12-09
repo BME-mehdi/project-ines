@@ -320,7 +320,7 @@ void MainWindow::setup_ui() {
 
     user_badge_ = new QLabel(
         QStringLiteral("%1 (%2)")
-            .arg(qstr(user_.nom), qstr(ines::domain::to_string(user_.role))),
+            .arg(qstr(user_.nom), qstr(ines::domain::libelle(user_.role))),
         top_bar);
     user_badge_->setStyleSheet(
         QStringLiteral("background: #1E3A5F; color: #F8FAFC; padding: 5px 10px; "
@@ -526,10 +526,10 @@ void MainWindow::load_patient_or_new(const std::string& patient_id) {
         p.id = "PAT_" + short_uuid();
         p.identifiant_patient = "IPP-2026-" + short_uuid().substr(0, 4);
         p.nom_complet = "";
-        p.age_ans = 55;
+        p.age_ans = -1;  // "À saisir": R-DAT-01 (bloquante) until the real values are entered
         p.sexe = ines::domain::Sexe::MASCULIN;
-        p.poids_kg = 70.0;
-        p.taille_cm = 170.0;
+        p.poids_kg = 0.0;
+        p.taille_cm = std::nullopt;
         start_fresh_exam_for_patient(p);
         on_step_selected(0);
         return;
@@ -1107,7 +1107,7 @@ void MainWindow::on_logout_clicked() {
 }
 
 std::string MainWindow::today_iso_date() const {
-    return QDate::currentDate().toString(Qt::ISODate).toStdString();
+    return today().toString(Qt::ISODate).toStdString();
 }
 
 std::string MainWindow::now_iso_utc() const {

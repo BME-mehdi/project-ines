@@ -102,7 +102,7 @@ void AdminPanelWidget::setup_ui() {
     auto* actor_lbl = new QLabel(
         QStringLiteral("Opérateur : %1 (%2)%3")
             .arg(qstr(actor_.nom),
-                 qstr(ines::domain::to_string(actor_.role)),
+                 qstr(ines::domain::libelle(actor_.role)),
                  is_admin_ ? QString() : QStringLiteral(" — Lecture seule")),
         this);
     actor_lbl->setStyleSheet(
@@ -401,7 +401,7 @@ void AdminPanelWidget::refresh_users_table() {
         users_table_->setItem(i, 0, make_ro_item(qstr(u.id)));
         users_table_->setItem(i, 1, make_ro_item(qstr(u.nom)));
         users_table_->setItem(i, 2, make_ro_item(qstr(u.login)));
-        users_table_->setItem(i, 3, make_ro_item(qstr(ines::domain::to_string(u.role))));
+        users_table_->setItem(i, 3, make_ro_item(qstr(ines::domain::libelle(u.role))));
         users_table_->setItem(i, 4, make_ro_item(u.actif ? QStringLiteral("Actif") : QStringLiteral("Inactif")));
     }
 }
@@ -475,6 +475,13 @@ void AdminPanelWidget::on_save_user_clicked() {
         return;
     }
 
+    if (!raw_pwd.isEmpty()) {
+        if (const auto problem = ines::storage::password_policy_error(raw_pwd.toStdString(), login.toStdString())) {
+            QMessageBox::warning(this, QStringLiteral("Mot de passe trop faible"), QString::fromStdString(*problem));
+            return;
+        }
+    }
+
     ines::domain::Utilisateur u;
     u.id = uid.toStdString();
     u.nom = nom.toStdString();
@@ -484,7 +491,8 @@ void AdminPanelWidget::on_save_user_clicked() {
 
     if (!db_.upsert_user(u, raw_pwd.toStdString(), actor_.id, actor_.nom)) {
         QMessageBox::critical(this, QStringLiteral("Erreur SQLite"),
-                              QStringLiteral("Impossible d'enregistrer l'utilisateur (login déjà utilisé ?)."));
+                              QStringLiteral("Impossible d'enregistrer l'utilisateur : identifiant déjà utilisé, ou ce changement "
+                                             "laisserait le service sans administrateur actif."));
         return;
     }
 

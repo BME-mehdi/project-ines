@@ -242,5 +242,19 @@ int main() {
     assert(rep_shifted.diagnosis == InjectionDiagnosis::NOMINAL_INJECTION);
 
     std::cout << "ALL EXTENDED C++20 AI MODULE TESTS PASSED (Allergy ML + Digital Twin).\n";
+    // Deterministic alternative order (no model score shown to clinicians).
+    {
+        using namespace ines::ai;
+        auto rec = [](const char* name, EpitopeGroup g, const char* status) {
+            return AllergyRecommendation{name, name, "m", g, 350, 700, true, 0.9, 0.9, status, false, ""};
+        };
+        std::vector<AllergyRecommendation> v = {
+            rec("Zeta", EpitopeGroup::GROUP_A, "OK"),                    // same cluster as culprit
+            rec("Alpha", EpitopeGroup::GROUP_A, "BLOQUE_MEME_MOLECULE"), // blocked
+            rec("Beta", EpitopeGroup::GROUP_B, "OK"),                    // other cluster
+        };
+        order_without_score(v, EpitopeGroup::GROUP_A);
+        assert(v[0].brand_name == "Beta" && v[1].brand_name == "Zeta" && v[2].brand_name == "Alpha");
+    }
     return 0;
 }

@@ -1,7 +1,9 @@
 #pragma once
 
+#include <chrono>
 #include <optional>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "../domain/types.hpp"
@@ -9,6 +11,16 @@
 struct sqlite3;
 
 namespace ines::storage {
+
+/// PBKDF2-HMAC-SHA256, one 32-byte block, hex-encoded (RFC 8018). Exposed for its RFC 7914 test vector.
+std::string pbkdf2_sha256_hex(const std::string& password, const std::string& salt, int iterations);
+/// Hash to store for a new password: "pbkdf2-sha256$<iterations>$<salt hex>$<hash hex>", random salt per call.
+std::string make_password_hash(const std::string& password);
+/// Constant-time check of @p password against a stored make_password_hash() value.
+bool verify_password(const std::string& password, const std::string& stored);
+/// Minimum standard for a new password: >= 12 characters, a letter and a digit, not containing the login.
+/// nullopt = acceptable.
+std::optional<std::string> password_policy_error(const std::string& password, const std::string& login = "");
 
 /**
  * @brief SQLite3 repository for users, patients, contrast products, exams, and tamper-evident audit logs.
@@ -39,11 +51,11 @@ public:
      */
     sqlite3* raw_handle() const noexcept { return db_; }
 
-    /**
-     * @brief Computes a salted SHA-256 hex digest of @p password using Qt6Core QCryptographicHash.
-     */
-    static std::string hash_password(const std::string& password,
-                                     const std::string& salt = "ines_tunisia_2026");
+    /// Pre-2026-12 format (single SHA-256, shared salt). Only read to upgrade old accounts at login.
+    static std::string legacy_sha256_hash(const std::string& password);
+
+    /// True after 5 consecutive failed logins, for 15 minutes from the last failure.
+    bool is_login_locked(const std::string& login) const;
 
     /**
      * @brief Authenticates a user by login and password and records LOGIN_SUCCESS / LOGIN_FAILED in audit_log.
@@ -52,9 +64,10 @@ public:
                                                           const std::string& password);
 
     /**
-     * @brief Seeds demo user accounts, synthetic Tunisian patients, and Tunisian contrast products if tables are empty.
+     * @brief Loads the contrast-product catalogue if the table is empty. Creates no accounts and no patients:
+     *        the first administrator is created at first launch (see main.cpp).
      */
-    void seed_defaults(const std::string& products_json_path = "");
+    void seed_product_catalog(const std::string& products_json_path = "");
 
     /**
      * @brief Returns all users ordered by id.
@@ -133,6 +146,9 @@ private:
     bool save_patient_internal(const ines::domain::Patient& p);
     bool save_product_internal(const ines::domain::ProduitContraste& prod);
     bool table_is_empty(const char* table_name) const;
+
+    struct LoginFailures { int count = 0; std::chrono::steady_clock::time_point last; };
+    std::unordered_map<std::string, LoginFailures> login_failures_;  // ponytail: per-process; persist if the app goes multi-instance
 };
 
 /// Exam snapshot (de)serialisation, as stored in SQLite. Also used by the vignette runner and capture mode.

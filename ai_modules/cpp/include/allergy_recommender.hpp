@@ -5,6 +5,7 @@
 #include <cmath>
 #include <stdexcept>
 #include <string>
+#include <tuple>
 #include <vector>
 
 namespace ines::ai {
@@ -39,6 +40,21 @@ struct AllergyRecommendation {
     bool surveillance_30_min_required;
     std::string rationale;
 };
+
+/// Blocking statuses: same molecule, positive skin test, out of stock.
+inline bool is_blocking_status(const std::string& status) {
+    return status == "BLOQUE_MEME_MOLECULE" || status == "BLOQUE_TEST_CUTANE_POSITIF" || status == "RUPTURE_STOCK_PCT";
+}
+
+/// Deterministic order shown to clinicians (no model score): usable first, then another epitope cluster
+/// before the culprit's cluster, then brand name.
+inline void order_without_score(std::vector<AllergyRecommendation>& recs, EpitopeGroup culprit_group) {
+    auto key = [&](const AllergyRecommendation& r) {
+        const bool same_cluster = r.concentration_mg_ml > 0 && r.epitope_group == culprit_group;  // iodinated only
+        return std::make_tuple(is_blocking_status(r.guardrail_status), same_cluster, r.brand_name);
+    };
+    std::stable_sort(recs.begin(), recs.end(), [&](const auto& a, const auto& b) { return key(a) < key(b); });
+}
 
 class AllergyRecommender {
 public:

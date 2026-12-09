@@ -12,7 +12,7 @@ class QPushButton;
 namespace ines::ui {
 
 /**
- * @brief Modal authentication dialog with Tunisian clinical demo presets.
+ * @brief Modal authentication dialog (login + password, lockout after repeated failures).
  */
 class LoginDialog : public QDialog {
     Q_OBJECT
@@ -30,7 +30,6 @@ public:
 
 private slots:
     void attempt_login();
-    void login_with_demo(const QString& login, const QString& password);
 
 private:
     void setup_ui();
@@ -43,5 +42,8 @@ private:
     QLabel* error_label_ = nullptr;
     QPushButton* login_button_ = nullptr;
 };
+
+/// First launch (no account yet): asks for the service administrator. Returns false if cancelled.
+bool create_first_admin(ines::storage::Database& db, QWidget* parent = nullptr);
 
 } // namespace ines::ui

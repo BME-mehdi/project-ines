@@ -1,7 +1,9 @@
 #include "ui/login_dialog.hpp"
 
+#include <QDialogButtonBox>
+#include <QFormLayout>
 #include <QFrame>
-#include <QGridLayout>
+#include <QUuid>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -40,10 +42,7 @@ void LoginDialog::setup_ui() {
         "QPushButton#primaryBtn:hover { background-color: #1557b0; }"
         "QPushButton#secondaryBtn { background-color: #eef3f9; color: #1e3a56; border: 1px solid #c9d8e8; "
         "border-radius: 6px; padding: 8px 14px; font-size: 12px; font-weight: 600; }"
-        "QPushButton#secondaryBtn:hover { background-color: #e1ebf5; }"
-        "QPushButton#demoBtn { background-color: #f7fafd; color: #0f2942; border: 1px solid #c5d6e8; "
-        "border-radius: 6px; padding: 7px 10px; font-size: 12px; text-align: left; }"
-        "QPushButton#demoBtn:hover { background-color: #e8f1fb; border-color: #7fb0e6; }"));
+        "QPushButton#secondaryBtn:hover { background-color: #e1ebf5; }"));
 
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(20, 20, 20, 20);
@@ -71,7 +70,7 @@ void LoginDialog::setup_ui() {
     auto* login_label = new QLabel(QStringLiteral("Identifiant utilisateur"), card);
     login_label->setObjectName(QStringLiteral("fieldLabel"));
     login_edit_ = new QLineEdit(card);
-    login_edit_->setPlaceholderText(QStringLiteral("ex. dr.dkhil"));
+    login_edit_->setPlaceholderText(QStringLiteral("Votre identifiant"));
 
     auto* pass_label = new QLabel(QStringLiteral("Mot de passe"), card);
     pass_label->setObjectName(QStringLiteral("fieldLabel"));
@@ -104,38 +103,6 @@ void LoginDialog::setup_ui() {
 
     root->addWidget(card);
 
-    auto* demo_card = new QFrame(this);
-    demo_card->setObjectName(QStringLiteral("card"));
-    auto* demo_layout = new QVBoxLayout(demo_card);
-    demo_layout->setContentsMargins(16, 14, 16, 14);
-    demo_layout->setSpacing(8);
-
-    auto* demo_title = new QLabel(QStringLiteral("Accès rapide démonstration (comptes pré-configurés)"), demo_card);
-    demo_title->setObjectName(QStringLiteral("fieldLabel"));
-    demo_layout->addWidget(demo_title);
-
-    auto* demo_grid = new QGridLayout();
-    demo_grid->setSpacing(8);
-
-    auto* btn_medecin = new QPushButton(
-        QStringLiteral("Médecin Radiologue\ndr.dkhil · Radiologie2026!"), demo_card);
-    btn_medecin->setObjectName(QStringLiteral("demoBtn"));
-
-    auto* btn_tech = new QPushButton(
-        QStringLiteral("Technicien TDM\ntech.radio · Manip2026!"), demo_card);
-    btn_tech->setObjectName(QStringLiteral("demoBtn"));
-
-    auto* btn_admin = new QPushButton(
-        QStringLiteral("Administrateur SIH\nadmin.sih · Admin2026!"), demo_card);
-    btn_admin->setObjectName(QStringLiteral("demoBtn"));
-
-    demo_grid->addWidget(btn_medecin, 0, 0);
-    demo_grid->addWidget(btn_tech, 0, 1);
-    demo_grid->addWidget(btn_admin, 0, 2);
-    demo_layout->addLayout(demo_grid);
-
-    root->addWidget(demo_card);
-
     connect(login_button_, &QPushButton::clicked, this, &LoginDialog::attempt_login);
     connect(cancel_btn, &QPushButton::clicked, this, &QDialog::reject);
     connect(password_edit_, &QLineEdit::returnPressed, this, &LoginDialog::attempt_login);
@@ -143,15 +110,6 @@ void LoginDialog::setup_ui() {
         password_edit_->setFocus();
     });
 
-    connect(btn_medecin, &QPushButton::clicked, this, [this]() {
-        login_with_demo(QStringLiteral("dr.dkhil"), QStringLiteral("Radiologie2026!"));
-    });
-    connect(btn_tech, &QPushButton::clicked, this, [this]() {
-        login_with_demo(QStringLiteral("tech.radio"), QStringLiteral("Manip2026!"));
-    });
-    connect(btn_admin, &QPushButton::clicked, this, [this]() {
-        login_with_demo(QStringLiteral("admin.sih"), QStringLiteral("Admin2026!"));
-    });
 }
 
 void LoginDialog::attempt_login() {
@@ -167,8 +125,10 @@ void LoginDialog::attempt_login() {
 
     const auto user = db_.authenticate(login, password);
     if (!user.has_value()) {
-        error_label_->setText(QStringLiteral(
-            "Authentification refusée : identifiant ou mot de passe incorrect, ou compte inactif."));
+        error_label_->setText(db_.is_login_locked(login)
+            ? QStringLiteral("Compte verrouillé 15 minutes après 5 essais infructueux. "
+                             "En cas d'urgence, contactez l'administrateur.")
+            : QStringLiteral("Identifiant ou mot de passe incorrect, ou compte désactivé."));
         error_label_->show();
         password_edit_->clear();
         password_edit_->setFocus();
@@ -179,10 +139,57 @@ void LoginDialog::attempt_login() {
     accept();
 }
 
-void LoginDialog::login_with_demo(const QString& login, const QString& password) {
-    login_edit_->setText(login);
-    password_edit_->setText(password);
-    attempt_login();
+bool create_first_admin(ines::storage::Database& db, QWidget* parent) {
+    QDialog dlg(parent);
+    dlg.setWindowTitle(QStringLiteral("Première mise en service · Inès Contrast CDSS"));
+    dlg.setMinimumWidth(480);
+    auto* v = new QVBoxLayout(&dlg);
+    auto* intro = new QLabel(QStringLiteral(
+        "Aucun compte n'existe encore. Créez le compte administrateur du service : il créera ensuite "
+        "les comptes des médecins et des manipulateurs."), &dlg);
+    intro->setWordWrap(true);
+    v->addWidget(intro);
+    auto* form = new QFormLayout();
+    auto* nom = new QLineEdit(&dlg);
+    auto* login = new QLineEdit(&dlg);
+    auto* pwd = new QLineEdit(&dlg);
+    auto* pwd2 = new QLineEdit(&dlg);
+    pwd->setEchoMode(QLineEdit::Password);
+    pwd2->setEchoMode(QLineEdit::Password);
+    pwd->setPlaceholderText(QStringLiteral("12 caractères minimum, lettres et chiffres"));
+    form->addRow(QStringLiteral("Nom complet :"), nom);
+    form->addRow(QStringLiteral("Identifiant :"), login);
+    form->addRow(QStringLiteral("Mot de passe :"), pwd);
+    form->addRow(QStringLiteral("Confirmation :"), pwd2);
+    v->addLayout(form);
+    auto* error = new QLabel(&dlg);
+    error->setStyleSheet(QStringLiteral("color: #b42318;"));
+    error->setWordWrap(true);
+    error->hide();
+    v->addWidget(error);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Cancel, &dlg);
+    auto* create = buttons->addButton(QStringLiteral("Créer le compte administrateur"), QDialogButtonBox::AcceptRole);
+    create->setDefault(true);
+    v->addWidget(buttons);
+    QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
+    QObject::connect(create, &QPushButton::clicked, &dlg, [&]() {
+        auto fail = [&](const QString& msg) { error->setText(msg); error->show(); };
+        if (nom->text().trimmed().isEmpty() || login->text().trimmed().isEmpty())
+            return fail(QStringLiteral("Le nom et l'identifiant sont obligatoires."));
+        if (pwd->text() != pwd2->text()) return fail(QStringLiteral("Les deux mots de passe diffèrent."));
+        if (const auto problem = ines::storage::password_policy_error(pwd->text().toStdString(), login->text().trimmed().toStdString()))
+            return fail(QString::fromStdString(*problem));
+        ines::domain::Utilisateur u;
+        u.id = "USR_" + QUuid::createUuid().toString(QUuid::WithoutBraces).left(8).toUpper().toStdString();
+        u.nom = nom->text().trimmed().toStdString();
+        u.login = login->text().trimmed().toStdString();
+        u.role = ines::domain::Role::ADMIN;
+        u.actif = true;
+        if (!db.upsert_user(u, pwd->text().toStdString(), "SYSTEM", "Première mise en service"))
+            return fail(QStringLiteral("Enregistrement impossible. Réessayez."));
+        dlg.accept();
+    });
+    return dlg.exec() == QDialog::Accepted;
 }
 
 } // namespace ines::ui

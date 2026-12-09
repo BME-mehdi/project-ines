@@ -9,7 +9,7 @@
 ```text
 [1. Patient] ──▶ [2. Produit] ──▶ [3. Protocole] ──▶ [4. Vérification] ──▶ [5. Traçabilité]
   • CKD-EPI 2021   • Stock PCT      • CTP / TSA CTA    • 35 règles JSON      • Lot & Volume réel
-  • Schwartz <18   • ≥350 mgI/mL    • Fiches 17–21     • CDS Hooks Cards     • Jumeau Numérique CT
+  • Schwartz <18   • ≥350 mgI/mL    • Fiches 17–21     • CDS Hooks Cards
   • Loi 2004-63    • IA Allergie    • Calcul g I / s   • Acquittement motif  • PDF / FHIR / CNPV
 ```
 
@@ -28,17 +28,19 @@
 | `app/src/core/storage/database.*` | Persistance SQLite locale (12 tables), authentification SHA-256 salée (`MEDECIN` / `TECHNICIEN` / `ADMIN`) et journal d'audit chaîné SHA-256. |
 | `app/src/core/interop/fhir_exporter.*` | Export **Bundle HL7 FHIR R4**, cartes **CDS Hooks**, et fiche pré-remplie **CNPV** (pharmacovigilance tunisienne). |
 | `ai_modules/cpp/include/allergy_recommender.hpp` | **IA Allergie :** régression logistique L2 (entraînée sur clusters de Lerondeau et al.) + garde-fous CIRTACI (bloque même molécule ex. *Omnipaque ↔ Mediscan*, propose *Xenetix* Groupe B ou IRM sans iode en Grade 3–4). |
-| `ai_modules/cpp/include/patient_digital_twin.hpp` | **Jumeau Numérique CT :** simule la courbe artérielle attendue `HU(t)` selon débit cardiaque/IDR et détecte *extravasation*, *obstruction*, *bas débit* (`40 s` tronqué → `60–70 s`) ou *décalage timing*. |
-| `app/src/ui/*` | Interface Qt 6 en 5 étapes + graphique `QPainter` `HU(t)` (`tac_chart_widget.*`) + console Admin/Audit + export PDF. |
+| `ai_modules/cpp/include/patient_digital_twin.hpp` | Modèle de recherche (courbe `HU(t)` simulée), **non validé, retiré de l'interface** en 2026-12. Les anciens enregistrements qui en contiennent restent lisibles et exportés tels quels. |
+| `app/src/ui/*` | Interface Qt 6 : accueil par rôle, 5 étapes avec panneau « Décision » en direct, console Admin/Audit, export PDF. |
 | `app/tests/test_core_suite.cpp` | 20 tests GoogleTest couvrant formules, scénarios cliniques, SQLite/tamper-check, FHIR/CNPV et les 2 modules IA. |
 
 ---
 
 ## 3. Rôles & Conformité Réglementaire (Tunisie)
 
-- **`MEDECIN` (`dr.dkhil` / `Radiologie2026!`) :** Parcours complet, acquittement motivé (`Décret 93-1155` via `R-TUN-03`), signature électronique SHA-256 (`Loi 2000-83` / `ANCE-TunTrust` en production).
-- **`TECHNICIEN` (`tech.radio` / `Manip2026!`) :** Consultation des étapes 1–4 ; saisie à l'étape 5 du lot (`R-TRA-03`), des paramètres réels, de la surveillance 30 min (`R-TRA-01`) et du Jumeau Numérique CT.
-- **`ADMIN` (`admin.sih` / `Admin2026!`) :** Gestion utilisateurs/produits/lots et vérification de l'intégrité du journal d'audit (`verify_audit_chain()`).
+- **`MEDECIN` :** Parcours complet, acquittement motivé (`Décret 93-1155` via `R-TUN-03`), signature électronique SHA-256 (`Loi 2000-83` / `ANCE-TunTrust` en production).
+- **`TECHNICIEN` :** Consultation des étapes 1–4 ; saisie à l'étape 5 du lot (`R-TRA-03`), des paramètres réels et de la surveillance 30 min (`R-TRA-01`).
+- **`ADMIN` :** Gestion utilisateurs/produits/lots et vérification de l'intégrité du journal d'audit (`verify_audit_chain()`).
+
+**Comptes :** aucun compte n'est livré. Au premier lancement (base vide), l'application demande de créer le compte administrateur, qui crée ensuite les autres comptes. Mots de passe : PBKDF2-HMAC-SHA256 salé par utilisateur, 12 caractères minimum (lettres et chiffres, sans l'identifiant) ; verrouillage 15 min après 5 échecs (en mémoire : un redémarrage le lève) ; le dernier administrateur actif ne peut être ni désactivé ni rétrogradé. La base ne contient au départ que le catalogue des produits (aucun patient).
 - **Hébergement & Vie privée :** Base SQLite locale sans cloud étranger (`Loi 2004-63` INPDP, `Décret-loi 2023-17` ANCS) ; dérogation urgence vitale AVC (`Art. 62(4°)`).
 
 ---

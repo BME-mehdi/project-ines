@@ -57,7 +57,6 @@ set(UI_SOURCES
     src/ui/step2_product_widget.cpp
     src/ui/step3_protocol_widget.cpp
     src/ui/step4_verification_widget.cpp
-    src/ui/tac_chart_widget.cpp
     src/ui/step5_traceability_widget.cpp
     src/ui/admin_panel_widget.cpp
     src/ui/main_window.cpp

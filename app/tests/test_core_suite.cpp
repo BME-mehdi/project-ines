@@ -148,7 +148,7 @@ Examen make_base_ctp_exam() {
 }
 
 Utilisateur make_doctor() {
-    return {"USR_DR_DKHIL", "Dr DKHIL (Radiologue)", "dr.dkhil", "hash", Role::MEDECIN, true};
+    return {"USR_MED_TEST", "Médecin (test)", "medecin.test", "hash", Role::MEDECIN, true};
 }
 
 Utilisateur make_technician() {
@@ -561,54 +561,91 @@ TEST(RulesEngineTests, Scenario10_FirstPassIaBrainDeathAndTraceability) {
 // 3. DatabaseStorageTests (:memory:)
 // ============================================================================
 
-TEST(DatabaseStorageTests, SeedDefaultsAndAuthentication) {
+// Production: a fresh database holds the product catalogue only — no accounts, no patients.
+TEST(DatabaseStorageTests, FreshDatabaseHasCatalogueButNoAccountsOrPatients) {
     Database db(":memory:");
-    db.seed_defaults(data_file("products_tunisia.json"));
+    db.seed_product_catalog(data_file("products_tunisia.json"));
+    EXPECT_TRUE(db.list_users().empty());
+    EXPECT_TRUE(db.list_patients().empty());
+    EXPECT_EQ(db.list_products().size(), 9u);
+    for (const auto& p : db.list_products()) {
+        EXPECT_EQ(p.nom.find("Test"), std::string::npos) << p.nom;  // no test products in the catalogue
+    }
+}
 
+Utilisateur make_user(const char* id, const char* login, Role role) {
+    return {id, std::string("Utilisateur ") + login, login, "", role, true};
+}
+
+TEST(DatabaseStorageTests, FirstAdminCanBeCreatedAndAuthenticates) {
+    Database db(":memory:");
+    ASSERT_TRUE(db.upsert_user(make_user("USR_A", "admin.sih", Role::ADMIN), "Service-Radio-2027", "SYSTEM", "Installation"));
+    const auto ok = db.authenticate("admin.sih", "Service-Radio-2027");
+    ASSERT_TRUE(ok.has_value());
+    EXPECT_EQ(ok->role, Role::ADMIN);
+    EXPECT_FALSE(db.authenticate("admin.sih", "wrong-password-1").has_value());
+    EXPECT_FALSE(db.authenticate("unknown", "Service-Radio-2027").has_value());
+}
+
+TEST(PasswordTests, Pbkdf2Sha256MatchesRfc7914Vector) {
+    // RFC 7914 §11: PBKDF2-HMAC-SHA256(P="passwd", S="salt", c=1), first 32 bytes.
+    EXPECT_EQ(ines::storage::pbkdf2_sha256_hex("passwd", "salt", 1),
+              "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc");
+}
+
+TEST(PasswordTests, StoredHashIsSaltedPerUserAndNeverThePassword) {
+    const std::string a = ines::storage::make_password_hash("Service-Radio-2027");
+    const std::string b = ines::storage::make_password_hash("Service-Radio-2027");
+    EXPECT_NE(a, b);  // random salt
+    EXPECT_EQ(a.rfind("pbkdf2-sha256$", 0), 0u);
+    EXPECT_EQ(a.find("Service-Radio-2027"), std::string::npos);
+    EXPECT_TRUE(ines::storage::verify_password("Service-Radio-2027", a));
+    EXPECT_FALSE(ines::storage::verify_password("Service-Radio-2028", a));
+}
+
+TEST(PasswordTests, PolicyRejectsShortOrSingleClassPasswords) {
+    EXPECT_TRUE(ines::storage::password_policy_error("court1").has_value());
+    EXPECT_TRUE(ines::storage::password_policy_error("seulementdeslettres").has_value());
+    EXPECT_TRUE(ines::storage::password_policy_error("1234567890123").has_value());
+    EXPECT_FALSE(ines::storage::password_policy_error("Service-Radio-2027").has_value());
+}
+
+TEST(DatabaseStorageTests, LegacySha256HashIsAcceptedThenUpgraded) {
+    Database db(":memory:");
+    Utilisateur u = make_user("USR_L", "legacy", Role::MEDECIN);
+    u.mot_de_passe_hash = Database::legacy_sha256_hash("Ancien-Mot-2026");
+    ASSERT_TRUE(db.upsert_user(u, "", "SYSTEM", "Migration"));
+    ASSERT_TRUE(db.authenticate("legacy", "Ancien-Mot-2026").has_value());
     const auto users = db.list_users();
-    ASSERT_EQ(users.size(), 3u);
-    auto has_login = [&](const std::string& login) {
-        return std::any_of(users.begin(), users.end(),
-                           [&](const Utilisateur& u) { return u.login == login; });
-    };
-    EXPECT_TRUE(has_login("dr.dkhil"));
-    EXPECT_TRUE(has_login("tech.radio"));
-    EXPECT_TRUE(has_login("admin.sih"));
+    ASSERT_EQ(users.size(), 1u);
+    EXPECT_EQ(users[0].mot_de_passe_hash.rfind("pbkdf2-sha256$", 0), 0u);  // upgraded on login
+    EXPECT_TRUE(db.authenticate("legacy", "Ancien-Mot-2026").has_value());
+}
 
-    EXPECT_EQ(db.list_patients().size(), 2u);
-    EXPECT_EQ(db.list_products().size(), 10u);
-
-    const auto doc_auth = db.authenticate("dr.dkhil", "Radiologie2026!");
-    ASSERT_TRUE(doc_auth.has_value());
-    EXPECT_EQ(doc_auth->role, Role::MEDECIN);
-
-    const auto tech_auth = db.authenticate("tech.radio", "Manip2026!");
-    ASSERT_TRUE(tech_auth.has_value());
-    EXPECT_EQ(tech_auth->role, Role::TECHNICIEN);
-
-    const auto admin_auth = db.authenticate("admin.sih", "Admin2026!");
-    ASSERT_TRUE(admin_auth.has_value());
-    EXPECT_EQ(admin_auth->role, Role::ADMIN);
-
-    EXPECT_FALSE(db.authenticate("dr.dkhil", "WrongPassword!").has_value());
+TEST(DatabaseStorageTests, AccountLocksAfterFiveFailures) {
+    Database db(":memory:");
+    ASSERT_TRUE(db.upsert_user(make_user("USR_M", "med", Role::MEDECIN), "Service-Radio-2027", "SYSTEM", "Installation"));
+    for (int i = 0; i < 5; ++i) EXPECT_FALSE(db.authenticate("med", "mauvais-mot-1").has_value());
+    EXPECT_FALSE(db.authenticate("med", "Service-Radio-2027").has_value());  // locked even with the right password
+    EXPECT_TRUE(db.is_login_locked("med"));
 }
 
 TEST(DatabaseStorageTests, PatientAndExamenRoundtripPreservesEvaluationsAndInjection) {
     Database db(":memory:");
-    db.seed_defaults(data_file("products_tunisia.json"));
+    db.seed_product_catalog(data_file("products_tunisia.json"));
 
     Patient pat = make_slide4_patient();
     pat.id = "PAT_RT_01";
     pat.identifiant_patient = "IPP-RT-001";
-    ASSERT_TRUE(db.save_patient(pat, "USR_DR_DKHIL", "Dr DKHIL (Radiologue)"));
+    ASSERT_TRUE(db.save_patient(pat, "USR_MED_TEST", "Médecin (test)"));
 
     Examen ex = make_base_ctp_exam();
     ex.id = "EX_RT_01";
     ex.patient = pat;
     ex.statut = StatutExamen::INJECTE;
     ex.workflow_step = "TRACABILITE";
-    ex.medecin_prescripteur_id = "USR_DR_DKHIL";
-    ex.medecin_prescripteur_nom = "Dr DKHIL (Radiologue)";
+    ex.medecin_prescripteur_id = "USR_MED_TEST";
+    ex.medecin_prescripteur_nom = "Médecin (test)";
     ex.date_signature_iso = kNowTimestampIso;
 
     EvaluationRegle ev;
@@ -622,7 +659,7 @@ TEST(DatabaseStorageTests, PatientAndExamenRoundtripPreservesEvaluationsAndInjec
     ev.message_fr = "Délai minimal non respecté";
     ev.acquittee = true;
     ev.motif_acquittement = "Protocole neurovasculaire séquentiel urgent";
-    ev.acteur_acquittement_id = "USR_DR_DKHIL";
+    ev.acteur_acquittement_id = "USR_MED_TEST";
     ev.date_acquittement_iso = kNowTimestampIso;
     ex.evaluations.push_back(ev);
 
@@ -642,7 +679,7 @@ TEST(DatabaseStorageTests, PatientAndExamenRoundtripPreservesEvaluationsAndInjec
     inj.tac_samples = {{0.0, 42.0}, {10.0, 45.0}, {16.0, 185.0}, {25.0, 95.0}};
     ex.injection = inj;
 
-    ASSERT_TRUE(db.save_examen(ex, "USR_DR_DKHIL", "Dr DKHIL (Radiologue)"));
+    ASSERT_TRUE(db.save_examen(ex, "USR_MED_TEST", "Médecin (test)"));
 
     const auto loaded = db.list_examens();
     ASSERT_EQ(loaded.size(), 1u);
@@ -662,8 +699,9 @@ TEST(DatabaseStorageTests, PatientAndExamenRoundtripPreservesEvaluationsAndInjec
 
 TEST(DatabaseStorageTests, AuditHashChainDetectsTampering) {
     Database db(":memory:");
-    db.seed_defaults(data_file("products_tunisia.json"));
-    ASSERT_TRUE(db.authenticate("dr.dkhil", "Radiologie2026!").has_value());
+    db.seed_product_catalog(data_file("products_tunisia.json"));
+    ASSERT_TRUE(db.upsert_user(make_user("USR_M", "med", Role::MEDECIN), "Service-Radio-2027", "SYSTEM", "Installation"));
+    ASSERT_TRUE(db.authenticate("med", "Service-Radio-2027").has_value());
 
     const auto logs = db.list_audit_logs();
     ASSERT_GE(logs.size(), 2u);
@@ -900,4 +938,38 @@ TEST(WorklistTests, EachRoleSeesItsNextActionFirst) {
     EXPECT_EQ(ids(ines::workflow::worklist_for(Role::TECHNICIEN, exams), exams), (std::vector<std::string>{"signed"}));
     // Admin: everything, archive included.
     EXPECT_EQ(ines::workflow::worklist_for(Role::ADMIN, exams).size(), exams.size());
+}
+
+// Production: a new patient opens with age/weight "À saisir" (-1 / 0) and must be blocked until filled.
+TEST(RulesEngineTests, NewPatientWithoutAgeOrWeightIsBlockedByDataCompleteness) {
+    const RulesEngine engine = load_canonical_engine();
+    Examen ex = make_base_ctp_exam();
+    ex.patient.age_ans = -1;
+    ex.patient.poids_kg = 0.0;
+    ex.patient.taille_cm = std::nullopt;
+    const auto evals = engine.evaluate(ex, kTodayIso);
+    const auto it = std::find_if(evals.begin(), evals.end(), [](const auto& e) { return e.regle_code == "R-DAT-01"; });
+    ASSERT_NE(it, evals.end());
+    EXPECT_EQ(it->niveau, NiveauAlerte::BLOQUANTE);
+}
+
+// Review fix: the service must never lose its last active administrator.
+TEST(DatabaseStorageTests, LastActiveAdminCannotBeDeactivatedOrDemoted) {
+    Database db(":memory:");
+    Utilisateur admin = make_user("USR_A", "admin.sih", Role::ADMIN);
+    ASSERT_TRUE(db.upsert_user(admin, "Service-Radio-2027", "SYSTEM", "Installation"));
+    Utilisateur demoted = admin;
+    demoted.role = Role::MEDECIN;
+    EXPECT_FALSE(db.upsert_user(demoted, "", "USR_A", "admin"));
+    Utilisateur inactive = admin;
+    inactive.actif = false;
+    EXPECT_FALSE(db.upsert_user(inactive, "", "USR_A", "admin"));
+    // With a second active admin, the first may step down.
+    ASSERT_TRUE(db.upsert_user(make_user("USR_B", "admin.2", Role::ADMIN), "Service-Radio-2028", "USR_A", "admin"));
+    EXPECT_TRUE(db.upsert_user(demoted, "", "USR_B", "admin.2"));
+}
+
+TEST(PasswordTests, PolicyRejectsPasswordContainingTheLogin) {
+    EXPECT_TRUE(ines::storage::password_policy_error("admin.sih-2027x", "admin.sih").has_value());
+    EXPECT_FALSE(ines::storage::password_policy_error("Service-Radio-2027", "admin.sih").has_value());
 }

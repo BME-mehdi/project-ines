@@ -56,6 +56,7 @@ std::optional<double> dfg_relatif(const Examen& examen) {
     const auto& bilan = patient.dossier.bilan_renal;
     if (bilan.edfg_relatif.has_value()) return bilan.edfg_relatif;
     if (!bilan.creatinine_umol_l.has_value() || *bilan.creatinine_umol_l <= 0.0) return std::nullopt;
+    if (patient.age_ans < 0) return std::nullopt;  // age not entered yet
     if (patient.age_ans < 18 && (!patient.taille_cm.has_value() || *patient.taille_cm <= 0.0)) {
         return std::nullopt;
     }
@@ -161,6 +162,7 @@ std::optional<double> dfg_cinetique_historique(const Examen& examen) {
     std::sort(pts.begin(), pts.end());
     const auto& p = examen.patient;
     const double cr_ss = pts.front().second;
+    if (p.age_ans < 0) return std::nullopt;  // age not entered yet
     if (p.age_ans < 18 && (!p.taille_cm.has_value() || *p.taille_cm <= 0.0)) return std::nullopt;
     const double dfg_ss = ines::math::compute_relative_egfr(cr_ss, p.age_ans, p.sexe, p.taille_cm);
     return dfg_cinetique_chen(pts.front().second, pts.back().second, pts.back().first - pts.front().first,

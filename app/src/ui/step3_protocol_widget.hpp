@@ -20,7 +20,7 @@ namespace ines::ui {
  * @brief Step 3 widget for configuring cerebral CT injection protocols and Fiche 21 criteria.
  *
  * Supports canonical presets (CTP, TSA_CTA, CTA_ART, CTA_VEN, BRAIN_CT, BRAIN_DEATH),
- * intravenous vs. conventional angiography (IA 1st/2nd pass) demonstration mode,
+ * intravenous route only (CT),
  * Brain-Death SFNR Fiche 21 hemodynamic parameters, and live clinical summary calculations.
  */
 class Step3ProtocolWidget : public QWidget {
@@ -54,7 +54,6 @@ signals:
 
 private slots:
     void on_preset_changed(int index);
-    void on_demo_ia_toggled(bool checked);
     void on_parameter_modified();
 
 private:
@@ -64,7 +63,6 @@ private:
     ines::domain::Protocole find_preset(ines::domain::TypeExamen type) const;
     void update_brain_death_visibility();
     void update_duration_helpers_visibility();
-    void update_voie_lock_state();
     void update_preset_reference_banner();
     void update_summary_banner();
 
@@ -78,8 +76,6 @@ private:
     QComboBox* preset_combo_ = nullptr;
     QLabel* reference_label_ = nullptr;
 
-    QCheckBox* demo_ia_checkbox_ = nullptr;
-    QComboBox* voie_combo_ = nullptr;
 
     QDoubleSpinBox* volume_spin_ = nullptr;
     QDoubleSpinBox* debit_spin_ = nullptr;

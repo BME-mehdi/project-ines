@@ -22,11 +22,10 @@ class QSpinBox;
 
 namespace ines::ui {
 
-class TacChartWidget;
 
 /**
  * @brief Step 5 clinical workflow widget: post-injection traceability (R-TRA-01..03),
- *        Patient Digital Twin CT time-attenuation surveillance, and PDF / FHIR R4 / CNPV exports.
+ *        and PDF / FHIR R4 / CNPV exports.
  */
 class Step5TraceabilityWidget : public QWidget {
     Q_OBJECT
@@ -35,12 +34,12 @@ public:
     explicit Step5TraceabilityWidget(QWidget* parent = nullptr);
 
     /**
-     * @brief Loads an examination into the traceability form and initializes the Digital Twin view.
+     * @brief Loads an examination into the traceability form.
      */
     void load_examen(const ines::domain::Examen& examen);
 
     /**
-     * @brief Returns the current Injection record populated from all UI controls and Twin results.
+     * @brief Returns the current Injection record populated from the UI controls (legacy twin fields kept as loaded).
      */
     ines::domain::Injection current_injection() const;
 
@@ -64,45 +63,22 @@ signals:
 private slots:
     void on_lot_or_volume_changed();
     void on_incident_toggled(bool checked);
-    void on_simulate_nominal();
-    void on_simulate_extravasation();
-    void on_simulate_obstruction();
-    void on_simulate_low_co();
-    void on_simulate_timing_mismatch();
-    void on_import_csv();
-    void on_analyze_twin();
     void on_save_clicked();
     void on_export_pdf();
     void on_export_fhir();
     void on_export_cnpv();
 
 private:
-    enum class SimScenario {
-        Nominal,
-        Extravasation,
-        Obstruction,
-        LowCardiacOutput,
-        TimingMismatch
-    };
-
     void setup_ui();
-    ines::ai::PatientTwinInput build_twin_patient_input() const;
-    ines::ai::PlannedProtocolInput build_twin_protocol_input() const;
-    ines::ai::InjectorTelemetry current_telemetry() const;
     ines::domain::Examen build_examen_snapshot() const;
 
-    void refresh_expected_curve();
-    void run_simulation(SimScenario scenario);
-    void update_twin_banner(const std::optional<ines::ai::TwinSurveillanceReport>& report);
     void update_rtra_status();
     void refresh_renal_plan();
 
     ines::domain::Examen examen_{};
     std::string injection_id_;
     std::string produit_id_;
-    std::vector<ines::ai::TacSample> tac_samples_;
-    std::optional<ines::ai::TwinExpectedProfile> expected_profile_;
-    std::optional<ines::ai::TwinSurveillanceReport> twin_report_;
+    ines::domain::Injection legacy_twin_{};  // twin fields of a loaded pre-2026-12 record, re-saved as is
 
     // Header & validation banner
     QLabel* exam_summary_label_ = nullptr;
@@ -127,17 +103,6 @@ private:
     QCheckBox* incident_survenu_check_ = nullptr;
     QComboBox* grade_ring_messmer_combo_ = nullptr;
     QPlainTextEdit* incidents_desc_edit_ = nullptr;
-
-    // Digital Twin telemetry & controls
-    QDoubleSpinBox* achieved_flow_spin_ = nullptr;
-    QDoubleSpinBox* peak_pressure_spin_ = nullptr;
-    QCheckBox* pressure_limit_check_ = nullptr;
-    QLabel* samples_count_label_ = nullptr;
-    TacChartWidget* tac_chart_ = nullptr;
-    QFrame* diagnostic_banner_ = nullptr;
-    QLabel* diagnostic_title_label_ = nullptr;
-    QLabel* diagnostic_metrics_label_ = nullptr;
-    QLabel* diagnostic_actions_label_ = nullptr;
 
     // Action buttons
     QPushButton* save_btn_ = nullptr;

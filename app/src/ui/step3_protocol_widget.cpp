@@ -132,22 +132,9 @@ void Step3ProtocolWidget::setup_ui() {
                        "border-radius: 6px; padding: 6px 10px; font-size: 12px;"));
     preset_layout->addRow(QStringLiteral("Bornes cliniques :"), reference_label_);
 
-    demo_ia_checkbox_ = new QCheckBox(
-        QStringLiteral("Mode démonstration angiographie conventionnelle (IA)"),
-        preset_group);
-    demo_ia_checkbox_->setToolTip(
-        QStringLiteral("Active la sélection de la voie intra-artérielle (1er / 2e passage) "
-                       "pour tester les règles néphrotoxiques CIRTACI V2.4."));
-    preset_layout->addRow(QString(), demo_ia_checkbox_);
-
-    voie_combo_ = new QComboBox(preset_group);
-    voie_combo_->addItem(QStringLiteral("Intraveineuse (IV)"),
-                         static_cast<int>(VoieAdministration::INTRAVEINEUSE));
-    voie_combo_->addItem(QStringLiteral("Intra-artérielle 2e passage (IA 2e)"),
-                         static_cast<int>(VoieAdministration::INTRA_ARTERIELLE_2E_PASSAGE));
-    voie_combo_->addItem(QStringLiteral("Intra-artérielle 1er passage (IA 1er)"),
-                         static_cast<int>(VoieAdministration::INTRA_ARTERIELLE_1ER_PASSAGE));
-    preset_layout->addRow(QStringLiteral("Voie d'administration :"), voie_combo_);
+    // Scanner = voie intraveineuse uniquement (la voie artérielle relève de l'angiographie, hors périmètre).
+    preset_layout->addRow(QStringLiteral("Voie d'administration :"),
+                          new QLabel(QStringLiteral("Intraveineuse (IV)"), preset_group));
 
     root_layout->addWidget(preset_group);
 
@@ -298,10 +285,6 @@ void Step3ProtocolWidget::setup_ui() {
     // Signal wiring
     connect(preset_combo_, &QComboBox::currentIndexChanged,
             this, &Step3ProtocolWidget::on_preset_changed);
-    connect(demo_ia_checkbox_, &QCheckBox::toggled,
-            this, &Step3ProtocolWidget::on_demo_ia_toggled);
-    connect(voie_combo_, &QComboBox::currentIndexChanged,
-            this, &Step3ProtocolWidget::on_parameter_modified);
     connect(volume_spin_, &QDoubleSpinBox::valueChanged,
             this, &Step3ProtocolWidget::on_parameter_modified);
     connect(debit_spin_, &QDoubleSpinBox::valueChanged,
@@ -390,9 +373,7 @@ Protocole Step3ProtocolWidget::current_protocol() const {
         proto.calibre_recommande_g = ref.calibre_recommande_g;
     }
 
-    proto.voie = demo_ia_checkbox_->isChecked()
-                     ? static_cast<VoieAdministration>(voie_combo_->currentData().toInt())
-                     : VoieAdministration::INTRAVEINEUSE;
+    proto.voie = VoieAdministration::INTRAVEINEUSE;
 
     proto.volume_ml = volume_spin_->value();
     proto.debit_ml_s = debit_spin_->value();
@@ -427,8 +408,6 @@ Protocole Step3ProtocolWidget::current_protocol() const {
 void Step3ProtocolWidget::set_read_only(bool ro) {
     read_only_ = ro;
     preset_combo_->setEnabled(!ro);
-    demo_ia_checkbox_->setEnabled(!ro);
-    update_voie_lock_state();
 
     volume_spin_->setEnabled(!ro);
     debit_spin_->setEnabled(!ro);
@@ -459,11 +438,7 @@ void Step3ProtocolWidget::on_preset_changed(int /*index*/) {
     if (new_type == TypeExamen::BRAIN_DEATH && preset.volume_ml <= 0.0 && patient_.poids_kg > 0.0) {
         preset.volume_ml = 2.0 * patient_.poids_kg;
     }
-    if (demo_ia_checkbox_->isChecked()) {
-        preset.voie = static_cast<VoieAdministration>(voie_combo_->currentData().toInt());
-    } else {
-        preset.voie = VoieAdministration::INTRAVEINEUSE;
-    }
+    preset.voie = VoieAdministration::INTRAVEINEUSE;
     // Preserve any existing Fiche 21 measurements if switching back to BRAIN_DEATH
     preset.pam_mmhg = current_proto_.pam_mmhg;
     preset.diurese_ml_h = current_proto_.diurese_ml_h;
@@ -473,18 +448,6 @@ void Step3ProtocolWidget::on_preset_changed(int /*index*/) {
     current_proto_ = preset;
     apply_protocol_to_controls(current_proto_);
     emit protocol_changed();
-}
-
-void Step3ProtocolWidget::on_demo_ia_toggled(bool checked) {
-    if (updating_ui_) {
-        return;
-    }
-    if (!checked) {
-        const QSignalBlocker blocker(voie_combo_);
-        set_combo_by_int_data(voie_combo_, static_cast<int>(VoieAdministration::INTRAVEINEUSE));
-    }
-    update_voie_lock_state();
-    on_parameter_modified();
 }
 
 void Step3ProtocolWidget::on_parameter_modified() {
@@ -531,8 +494,6 @@ void Step3ProtocolWidget::apply_protocol_to_controls(const Protocole& proto) {
     updating_ui_ = true;
     {
         const QSignalBlocker b_preset(preset_combo_);
-        const QSignalBlocker b_demo(demo_ia_checkbox_);
-        const QSignalBlocker b_voie(voie_combo_);
         const QSignalBlocker b_vol(volume_spin_);
         const QSignalBlocker b_deb(debit_spin_);
         const QSignalBlocker b_sal(relais_saline_spin_);
@@ -549,10 +510,6 @@ void Step3ProtocolWidget::apply_protocol_to_controls(const Protocole& proto) {
         const QSignalBlocker b_inj(injecteur_auto_cb_);
 
         set_combo_by_int_data(preset_combo_, static_cast<int>(proto.type_examen));
-
-        const bool is_ia = (proto.voie != VoieAdministration::INTRAVEINEUSE);
-        demo_ia_checkbox_->setChecked(is_ia);
-        set_combo_by_int_data(voie_combo_, static_cast<int>(proto.voie));
 
         volume_spin_->setValue(proto.volume_ml);
         debit_spin_->setValue(proto.debit_ml_s > 0.0 ? proto.debit_ml_s : 1.0);
@@ -579,7 +536,6 @@ void Step3ProtocolWidget::apply_protocol_to_controls(const Protocole& proto) {
     }
     updating_ui_ = false;
 
-    update_voie_lock_state();
     update_brain_death_visibility();
     update_duration_helpers_visibility();
     update_preset_reference_banner();
@@ -603,11 +559,6 @@ void Step3ProtocolWidget::update_brain_death_visibility() {
 void Step3ProtocolWidget::update_duration_helpers_visibility() {
     const TypeExamen type = static_cast<TypeExamen>(preset_combo_->currentData().toInt());
     ctp_duration_helper_widget_->setVisible(type == TypeExamen::CTP);
-}
-
-void Step3ProtocolWidget::update_voie_lock_state() {
-    const bool allow_ia = !read_only_ && demo_ia_checkbox_->isChecked();
-    voie_combo_->setEnabled(allow_ia);
 }
 
 void Step3ProtocolWidget::update_preset_reference_banner() {
@@ -642,9 +593,7 @@ void Step3ProtocolWidget::update_summary_banner() {
     const double vol = volume_spin_->value();
     const double flow = debit_spin_->value();
     const double saline = relais_saline_spin_->value();
-    const VoieAdministration route = demo_ia_checkbox_->isChecked()
-                                         ? static_cast<VoieAdministration>(voie_combo_->currentData().toInt())
-                                         : VoieAdministration::INTRAVEINEUSE;
+    const VoieAdministration route = VoieAdministration::INTRAVEINEUSE;
 
     // 1. Iodine dose (g)
     const std::optional<double> egfr_rel = compute_patient_egfr(patient_);

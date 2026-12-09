@@ -178,25 +178,5 @@
       "date_peremption_iso": "2028-03-31",
       "en_stock": true
     }
-  },
-  {
-    "id": "TELEBRIX_350",
-    "nom": "Telebrix 350 (LegacyTest)",
-    "molecule": "ioxitalamate",
-    "epitope_group": "OTHER",
-    "concentration_mg_i_ml": 350.0,
-    "osmolalite_mosm_kg": 2130.0,
-    "osmolalite_classe": "HIGH",
-    "volume_flacon_ml": 50,
-    "code_pct": "PCT-V08AA05-350",
-    "en_stock_tunisie": false,
-    "numero_lot": "LOT-TEL350-2501K",
-    "date_peremption_iso": "2027-01-31",
-    "lot": {
-      "id": "LOT-TELEBRIX-350",
-      "numero_lot": "LOT-TEL350-2501K",
-      "date_peremption_iso": "2027-01-31",
-      "en_stock": false
-    }
   }
 ]

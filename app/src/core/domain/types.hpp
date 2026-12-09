@@ -274,6 +274,15 @@ struct AuditLog {
     std::string entry_hash;
 };
 
+inline std::string libelle(Role r) {
+    switch (r) {
+        case Role::MEDECIN: return "Médecin";
+        case Role::TECHNICIEN: return "Manipulateur";
+        case Role::ADMIN: return "Administrateur";
+    }
+    return "Médecin";
+}
+
 inline std::string to_string(Role r) {
     switch (r) {
         case Role::MEDECIN: return "MEDECIN";

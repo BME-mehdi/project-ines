@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QByteArray>
+#include <QDate>
 #include <QFile>
 #include <QFileDialog>
 #include <QIODevice>
@@ -12,6 +13,11 @@
 #include <string>
 
 namespace ines::ui {
+
+/// Clinical "today" for the UI. Normally the system date; --capture pins it to the vignette's reference date so
+/// screenshots (creatinine age, validity) match the validated case instead of drifting day by day.
+inline QDate& pinned_today() { static QDate d; return d; }
+inline QDate today() { return pinned_today().isValid() ? pinned_today() : QDate::currentDate(); }
 
 /**
  * @brief Styles a QLabel as a compact status pill with uniform typography and padding.

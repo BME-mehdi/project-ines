@@ -17,6 +17,7 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <utility>
 #include <cmath>
 
 namespace ines::ui {
@@ -61,10 +62,26 @@ QString epitope_badge_label(ines::ai::EpitopeGroup g) {
     return QStringLiteral("Non iodé");
 }
 
-bool is_guardrail_blocked(const std::string& status) {
-    return status == "BLOQUE_MEME_MOLECULE" ||
-           status == "BLOQUE_TEST_CUTANE_POSITIF" ||
-           status == "RUPTURE_STOCK_PCT";
+bool is_guardrail_blocked(const std::string& status) { return ines::ai::is_blocking_status(status); }
+
+QString guardrail_label_fr(const std::string& status) {
+    static const std::pair<const char*, const char*> labels[] = {
+        {"AUTORISE_SOUS_VALIDATION", "Possible après validation médicale"},
+        {"BLOQUE_MEME_MOLECULE", "Contre-indiqué : même molécule"},
+        {"BLOQUE_TEST_CUTANE_POSITIF", "Contre-indiqué : test cutané positif"},
+        {"RUPTURE_STOCK_PCT", "Indisponible (stock)"},
+        {"NON_CONFORME_PROTOCOLE_350", "Concentration < 350 mg I/mL"},
+        {"OPTION_NON_IODEE_NON_VASCULAIRE", "Sans iode, n'explore pas les vaisseaux"},
+        {"ALTERNATIVE_NON_IODEE_RECOMMANDEE", "Sans iode : à privilégier"},
+        {"OPTION_NON_IODEE", "Sans iode"},
+        {"URGENCE_VITALE_DEROGATION_ALLERGIE", "Urgence vitale : dérogation possible"},
+        {"AVERTISSEMENT_ANAPHYLAXIE_GRADE_3_4", "Antécédent grade 3–4 : avis allergologique"},
+        {"VALIDE_TEST_CUTANE_NEGATIF", "Test cutané négatif"},
+    };
+    for (const auto& [code, label] : labels) {
+        if (status == code) return QString::fromUtf8(label);
+    }
+    return QString::fromStdString(status);  // unknown code: show as is rather than hide it
 }
 
 QString guardrail_badge_style(const std::string& status) {
@@ -175,7 +192,7 @@ void Step2ProductWidget::setup_ui() {
 
     auto* ai_header_row = new QHBoxLayout();
     auto* ai_title = new QLabel(
-        QStringLiteral("Assistant IA · Alternatives en cas d'allergie"),
+        QStringLiteral("Alternatives en cas d'allergie · règles d'allergie croisée"),
         ai_panel_);
     ai_title->setStyleSheet(QStringLiteral("font-size: 14px; font-weight: 700; color: #175cd3;"));
     ai_context_label_ = new QLabel(ai_panel_);
@@ -207,8 +224,8 @@ void Step2ProductWidget::setup_ui() {
 
     auto* disclaimer = new QLabel(
         QStringLiteral(
-            "<b>Prototype, données synthétiques — non validé.</b> Avertissement CIRTACI / ESUR : L'assistant ML classe les alternatives à titre d'aide "
-            "à la décision selon les clusters d'épitopes (Lerondeau et al.) et l'anamnèse saisie. "
+            "Règles appliquées : même molécule ou test cutané positif = contre-indiqué ; changement de cluster d'épitopes "
+            "signalé (Lerondeau et al.) ; produits hors stock ou < 350 mg I/mL écartés selon l'examen. Aucun score n'est calculé. "
             "Il ne remplace ni le jugement du radiologue sénior ni le bilan allergologique par tests cutanés. "
             "En cas d'antécédent Grade 3–4, le chariot d'urgence doit être prêt avant toute injection."),
         ai_panel_);
@@ -506,7 +523,7 @@ void Step2ProductWidget::refresh_ai_panel() {
 
     if (culprit_id.empty()) {
         ai_status_label_->setText(QStringLiteral(
-            "Veuillez sélectionner le produit incriminé à l'Étape 1 pour afficher les alternatives classées par l'assistant IA."));
+            "Sélectionnez le produit incriminé à l'étape 1 pour afficher les alternatives."));
         ai_status_label_->show();
         return;
     }
@@ -515,7 +532,7 @@ void Step2ProductWidget::refresh_ai_panel() {
         ines::ai::AllergyRecommender recommender(
             ines::ai::AllergyRecommender::kDefaultWeights, catalog);
 
-        const auto recs = recommender.recommend(
+        auto recs = recommender.recommend(
             culprit_id,
             grade,
             allergy.reaction_type,
@@ -524,7 +541,12 @@ void Step2ProductWidget::refresh_ai_panel() {
             allergy.skin_negative_ids,
             allergy.skin_positive_ids);
 
-        int rank = 1;
+        const auto culprit_it = std::find_if(catalog.begin(), catalog.end(),
+                                             [&](const auto& c) { return c.id == culprit_id; });
+        if (culprit_it != catalog.end()) {
+            ines::ai::order_without_score(recs, culprit_it->epitope_group);
+        }
+
         for (const auto& rec : recs) {
             auto* card = new QFrame(ai_panel_);
             card->setStyleSheet(QStringLiteral(
@@ -548,24 +570,12 @@ void Step2ProductWidget::refresh_ai_panel() {
             }
 
             auto* name_lbl = new QLabel(
-                QStringLiteral("#%1  %2  (%3)")
-                    .arg(rank++)
-                    .arg(QString::fromStdString(rec.brand_name), spec_txt),
+                QStringLiteral("%1  (%2)").arg(QString::fromStdString(rec.brand_name), spec_txt),
                 card);
             name_lbl->setStyleSheet(QStringLiteral("font-weight: 700; font-size: 12px; color: #0f2942;"));
 
-            auto* score_lbl = new QLabel(
-                QStringLiteral("Score : %1 %").arg(rec.final_score * 100.0, 0, 'f', 0),
-                card);
-            score_lbl->setToolTip(
-                QStringLiteral("Score ML brut : %1 · Score effectif : %2")
-                    .arg(rec.ml_raw_score, 0, 'f', 3)
-                    .arg(rec.final_score, 0, 'f', 3));
-            score_lbl->setStyleSheet(QStringLiteral(
-                "background-color: #f2f4f7; color: #1d2939; border-radius: 8px; "
-                "padding: 2px 8px; font-weight: 700; font-size: 11px;"));
-
-            auto* status_lbl = new QLabel(QString::fromStdString(rec.guardrail_status), card);
+            auto* status_lbl = new QLabel(guardrail_label_fr(rec.guardrail_status), card);
+            status_lbl->setToolTip(QString::fromStdString(rec.guardrail_status));
             status_lbl->setStyleSheet(guardrail_badge_style(rec.guardrail_status));
 
             const bool is_mri = (rec.id == "MRI_TOF_ASL");
@@ -605,7 +615,6 @@ void Step2ProductWidget::refresh_ai_panel() {
             ai_select_buttons_.push_back(select_btn);
 
             top->addWidget(name_lbl, 1);
-            top->addWidget(score_lbl);
             top->addWidget(status_lbl);
             top->addWidget(select_btn);
 
@@ -621,7 +630,7 @@ void Step2ProductWidget::refresh_ai_panel() {
         ai_cards_layout_->addStretch(1);
     } catch (const std::exception& ex) {
         ai_status_label_->setText(
-            QStringLiteral("Impossible de générer les recommandations IA : %1")
+            QStringLiteral("Impossible d'établir les alternatives : %1")
                 .arg(QString::fromUtf8(ex.what())));
         ai_status_label_->show();
     }

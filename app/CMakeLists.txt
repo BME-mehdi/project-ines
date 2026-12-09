@@ -55,22 +55,9 @@ set(UI_SOURCES
     src/ui/main_window.cpp
     src/ui/provenance_dialog.cpp
 )
-set(UI_READY TRUE)
-foreach(source IN LISTS UI_SOURCES)
-    if(NOT EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/${source}")
-        set(UI_READY FALSE)
-    endif()
-endforeach()
-
-if(UI_READY)
-    add_executable(ines_contrast_app ${UI_SOURCES})
-    target_link_libraries(ines_contrast_app PRIVATE
-        ines_core
-        Qt6::Widgets
-        Qt6::PrintSupport
-    )
-    target_compile_options(ines_contrast_app PRIVATE -Wall -Wextra)
-endif()
+add_executable(ines_contrast_app ${UI_SOURCES})
+target_link_libraries(ines_contrast_app PRIVATE ines_core Qt6::Widgets Qt6::PrintSupport)
+target_compile_options(ines_contrast_app PRIVATE -Wall -Wextra)
 
 enable_testing()
 add_executable(ines_tests tests/test_core_suite.cpp tests/test_renal.cpp tests/test_vignettes.cpp)

@@ -2,7 +2,7 @@
 
 > **Course project:** *Biophysique des systèmes d'imagerie ionisante* (Tunisia).  
 > **Preliminary report author:** Hidayet Allah Yaakoubi (28 Oct 2026).  
-> **Status:** **Canonical / Post-Audit Baseline (27 Nov 2026)** — all conflicts (`C1–C10` and `§4.3` gaps) resolved per the **Source-of-Truth Hierarchy (§0)**, Deliverable 2 completed, C++20 ML Allergy Recommender + Patient Digital Twin verified, and specifications aligned with **HL7 v2 / FHIR R4 / CDS Hooks / IHE CAM** and **Tunisian Law**.  
+> **Status:** **Canonical / Post-Audit Baseline (27 Nov 2026)** — all conflicts (`C1–C10` and `§4.3` gaps) resolved per the **Source-of-Truth Hierarchy (§0)**, Deliverable 2 completed, and specifications aligned with **HL7 v2 / FHIR R4 / CDS Hooks / IHE CAM** and **Tunisian Law**.  
 > **Companion specs:** [DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md](file:///home/mehdi/Documents/project-ines/DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md) · [CANONICAL_SPEC.md](file:///home/mehdi/Documents/project-ines/CANONICAL_SPEC.md) · [ai_modules](file:///home/mehdi/Documents/project-ines/ai_modules)
 
 ---
@@ -28,7 +28,7 @@ Managing iodinated contrast media (ICM) in cerebral CT is **critical, repetitive
 - choose a suitable low-/iso-osmolar contrast product (`≥ 350 mg I/mL`, valid expiry);
 - calculate and enter an injection protocol (volume, flow rate, catheter gauge, optional saline chaser);
 - check overall coherence before injection via tiered safety rules;
-- trace what was actually done (product, lot, actual volume, CT Digital Twin kinetics, incidents / CNPV pharmacovigilance).
+- trace what was actually done (product, lot, actual volume, incidents / CNPV pharmacovigilance).
 
 ### Central question
 How to design an interoperable tool (HL7/FHIR) compliant with Tunisian law that helps the team **prepare, verify and trace** ICM use in cerebral CT, **without replacing clinical judgment** and **without slowing the workflow**?
@@ -56,17 +56,17 @@ Flow mirrors the real department workflow: **Patient → Produit → Protocole �
 
 | Module | Role | Primary FHIR R4 Resources |
 |---|---|---|
-| **1. Patient** | Collects age, **sex** (required for adult CKD-EPI), weight, **height** (required if `< 18 y`, `IA_1ST_PASS`, and Digital Twin), consent / emergency care basis (`Loi 2004-63`), allergy history (Ring & Messmer / EAACI), serum creatinine & date → eGFR, comorbidities, medications | `Patient`, `Consent`, `AllergyIntolerance`, `Observation`, `Condition`, `MedicationStatement` |
+| **1. Patient** | Collects age, **sex** (required for adult CKD-EPI), weight, **height** (required if `< 18 y` or `IA_1ST_PASS`), consent / emergency care basis (`Loi 2004-63`), allergy history (Ring & Messmer / EAACI), serum creatinine & date → eGFR, comorbidities, medications | `Patient`, `Consent`, `AllergyIntolerance`, `Observation`, `Condition`, `MedicationStatement` |
 | **2. Produit** | Catalogue of Tunisian-registered low-/iso-osmolar ICMs (PCT/ANMPS: *Omnipaque*, *Mediscan* [iohexol], *Visipaque*, *Iopamiron*, *Xenetix*, *Iomeron*, *Ultravist*), concentration (`mg I/mL`), osmolality, expiry; integrates ML `AllergyRecommender` | `Medication`, optional `MedicationKnowledge` *(FMM 0)* (`ATC V08AB`) |
 | **3. Protocole** | Preset selector (**CTP** & **TSA CTA** primary; Fiches 17–21 secondary), locked to **IV** for CT; auto-computes iodine dose (`g`) and duration (`s`); validates catheter compatibility | `ServiceRequest`, `MedicationRequest`, `PlanDefinition`, `ActivityDefinition` |
 | **4. Vérification** | **Core of the solution.** Externalised 44-rule engine crossing Patient + Product + Protocol → **CDS Hooks**-aligned tiered alerts: *Bloquante* (`critical`) / *Avertissement* (`warning`) / *Information* (`info`) | **CDS Hooks** (`patient-view`, `order-select`, `order-sign`), `DetectedIssue` |
-| **5. Traçabilité** | Records validated execution (product, lot, actual volume, flow, catheter, 30-min surveillance, incidents, override rationale), runs `PatientDigitalTwin` CT `HU(t)` surveillance, exports signed report + **CNPV** ADR draft | `MedicationAdministration`, `ImagingStudy`, `Observation`, `AdverseEvent`, `AuditEvent`, `Provenance` |
+| **5. Traçabilité** | Records validated execution (product, lot, actual volume, flow, catheter, 30-min surveillance, incidents, override rationale), exports signed report + **CNPV** ADR draft | `MedicationAdministration`, `ImagingStudy`, `Observation`, `AdverseEvent`, `AuditEvent`, `Provenance` |
 
 ### 2.2 Three-Layer Architecture (Aligned with Tiers 1–3)
 Each layer builds on the previous; an incomplete Layer 1 is flagged before any injection:
 1. **Layer 1 — Patient medical record:** identity/consent (or emergency care basis), allergies, medications, renal function (CKD-EPI 2021 / Schwartz), hemodynamic state.
 2. **Layer 2 — Clinical need:** exam preset (**CTP** or **TSA CTA**), IV route, injection parameters, ALADA dose optimisation, acquisition window.
-3. **Layer 3 — Verification & traceability:** externalised 44-rule engine, tiered alerts, signed exportable report (`Loi 2000-83`), Digital Twin surveillance, and CNPV pharmacovigilance export.
+3. **Layer 3 — Verification & traceability:** externalised 44-rule engine, tiered alerts, signed exportable report (`Loi 2000-83`), and CNPV pharmacovigilance export.
 
 **Canonical Mock-Up Example (corrected from Slides 4, 7, 9):**
 - *Step 1 Patient:* `72 kg`, `58 ans`, **Sexe : Masculin** (required for CKD-EPI 2021), `175 cm`, no allergy, creatinine `100 µmol/L` (`1.131 mg/dL`) → **CKD-EPI 2021 eGFR = `75.24 mL/min/1.73 m²`**, dosage 5 days old = valid, metformin continued (`eGFR ≥ 30`), normovolemic, no heart failure, consent obtained.
@@ -137,7 +137,7 @@ Each layer builds on the previous; an incomplete Layer 1 is flagged before any i
 | Problem statement, guiding principle, 5-module design, 3-layer architecture | ✅ Done |
 | **Bibliographic search (Deliverable 2)** + Tunisian legal & FHIR/HL7 architecture | ✅ Done ([DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md](file:///home/mehdi/Documents/project-ines/DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md)) |
 | **Resolution of all contradictions (C1–C10 & §4.3) + externalised rule spec (now 44 rules)** | ✅ Done ([CANONICAL_SPEC.md](file:///home/mehdi/Documents/project-ines/CANONICAL_SPEC.md)) |
-| **AI Modules (ML Allergy Recommender + Patient Digital Twin CT Surveillance)** | ✅ Implemented & tested in Python + C++20 ([ai_modules](file:///home/mehdi/Documents/project-ines/ai_modules)) |
+| **AI Modules (ML Allergy Recommender + Patient Digital Twin CT Surveillance)** | ⛔ **Retirés le 2026-12-09 (non validés : modèle entraîné sur données synthétiques, simulation pédagogique).** Les alternatives d'allergie restent, en règles déterministes ([allergy_recommender.hpp](file:///home/mehdi/Documents/project-ines/ai_modules/cpp/include/allergy_recommender.hpp)). Code d'origine : tag git `pre-ai-removal`. |
 | Final presentation (renal pivot) | ✅ `presentation/Presentation_PCI_IRA.pptx`, built by `presentation/build_deck.js`; preliminary report PDF not re-exported |
 | Full C++20 / Qt 6 Desktop App (`app/`) | ✅ Built; 44 rules, 44/44 ctest pass, 19/19 vignettes (`docs/VALIDATION_REPORT.md`) |
 
@@ -207,4 +207,4 @@ New references (all verified unless noted in `presentation/OPEN_QUESTIONS.md`): 
 | `Application-daide-à-la-gestion-des-produits-de-contraste-en-CTP.pptx` | 10-slide deck, 3-layer architecture + mock-ups | **Tier 4** |
 | [DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md](file:///home/mehdi/Documents/project-ines/DELIVERABLE_2_BIBLIO_TUNISIA_FHIR.md) | Bibliographic search, Tunisian legal matrix, HL7/FHIR/IHE mapping | Deliverable 2 + Architecture |
 | [CANONICAL_SPEC.md](file:///home/mehdi/Documents/project-ines/CANONICAL_SPEC.md) | Contradiction resolution, canonical presets, equations, 44-rule table | Implementation Spec |
-| [ai_modules](file:///home/mehdi/Documents/project-ines/ai_modules) | ML Allergy Recommender + Patient Digital Twin (Python + C++20 + tests) | AI / Surveillance Modules |
+| [ai_modules](file:///home/mehdi/Documents/project-ines/ai_modules) | Règles d'allergie croisée (C++20 + tests) ; types de données de l'ancien jumeau numérique (lecture des anciens dossiers) | Modules (IA retirée 2026-12) |

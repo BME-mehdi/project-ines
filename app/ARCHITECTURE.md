@@ -27,8 +27,8 @@
 | `app/src/core/rules/rules_engine.*` | Évalue les 35 règles et bloque la signature (`StatutExamen::BLOQUE` / `A_VALIDER`) tant qu'un blocage ou un avertissement non acquitté subsiste. |
 | `app/src/core/storage/database.*` | Persistance SQLite locale (12 tables), authentification SHA-256 salée (`MEDECIN` / `TECHNICIEN` / `ADMIN`) et journal d'audit chaîné SHA-256. |
 | `app/src/core/interop/fhir_exporter.*` | Export **Bundle HL7 FHIR R4**, cartes **CDS Hooks**, et fiche pré-remplie **CNPV** (pharmacovigilance tunisienne). |
-| `ai_modules/cpp/include/allergy_recommender.hpp` | **IA Allergie :** régression logistique L2 (entraînée sur clusters de Lerondeau et al.) + garde-fous CIRTACI (bloque même molécule ex. *Omnipaque ↔ Mediscan*, propose *Xenetix* Groupe B ou IRM sans iode en Grade 3–4). |
-| `ai_modules/cpp/include/patient_digital_twin.hpp` | Modèle de recherche (courbe `HU(t)` simulée), **non validé, retiré de l'interface** en 2026-12. Les anciens enregistrements qui en contiennent restent lisibles et exportés tels quels. |
+| `ai_modules/cpp/include/allergy_recommender.hpp` | **Allergie (règles seules) :** garde-fous CIRTACI déterministes (bloque même molécule ex. *Omnipaque ↔ Mediscan*, test cutané positif, rupture de stock, < 350 mg I/mL ; propose un autre cluster d'épitopes, ex. *Xenetix* Groupe B, ou l'IRM sans iode en Grade 3–4). Le modèle de régression logistique a été retiré (2026-12, non validé). |
+| `ai_modules/cpp/include/patient_digital_twin.hpp` | Types de données seulement : le simulateur `HU(t)` (non validé) a été retiré en 2026-12. Les anciens enregistrements qui en contiennent restent lisibles et exportés tels quels. |
 | `app/src/ui/*` | Interface Qt 6 : accueil par rôle, 5 étapes avec panneau « Décision » en direct, console Admin/Audit, export PDF. |
 | `app/tests/test_core_suite.cpp` | 20 tests GoogleTest couvrant formules, scénarios cliniques, SQLite/tamper-check, FHIR/CNPV et les 2 modules IA. |
 

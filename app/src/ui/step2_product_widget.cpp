@@ -62,8 +62,6 @@ QString epitope_badge_label(ines::ai::EpitopeGroup g) {
     return QStringLiteral("Non iodé");
 }
 
-bool is_guardrail_blocked(const std::string& status) { return ines::ai::is_blocking_status(status); }
-
 QString guardrail_label_fr(const std::string& status) {
     static const std::pair<const char*, const char*> labels[] = {
         {"AUTORISE_SOUS_VALIDATION", "Possible après validation médicale"},
@@ -85,7 +83,7 @@ QString guardrail_label_fr(const std::string& status) {
 }
 
 QString guardrail_badge_style(const std::string& status) {
-    if (is_guardrail_blocked(status)) {
+    if (ines::ai::is_blocking_status(status)) {
         return QStringLiteral(
             "background-color: #fef3f2; color: #b42318; border: 1px solid #fecdca; "
             "border-radius: 9px; padding: 2px 8px; font-size: 11px; font-weight: 700;");
@@ -577,7 +575,7 @@ void Step2ProductWidget::refresh_ai_panel() {
                 products_.begin(), products_.end(),
                 [&](const auto& p) { return p.id == rec.id; });
             const bool can_select =
-                is_mri || (!is_ncct && exists_in_products && !is_guardrail_blocked(rec.guardrail_status));
+                is_mri || (!is_ncct && exists_in_products && !ines::ai::is_blocking_status(rec.guardrail_status));
 
             auto* select_btn = new QPushButton(
                 is_mri ? QStringLiteral("Sélectionner (IRM)") : QStringLiteral("Sélectionner"),

@@ -124,6 +124,11 @@ void Step3ProtocolWidget::setup_ui() {
     alert_banner_->setTextFormat(Qt::RichText);
     alert_banner_->hide();
     root_layout->addWidget(alert_banner_);
+    fix_bar_ = new QWidget(this);  // one button per proposed fix, rebuilt with the banner
+    new QHBoxLayout(fix_bar_);
+    fix_bar_->layout()->setContentsMargins(0, 0, 0, 0);
+    fix_bar_->hide();
+    root_layout->addWidget(fix_bar_);
 
     // Preset & route group
     auto* preset_group = new QGroupBox(QStringLiteral("Sélection du protocole et voie d'administration"), this);
@@ -689,7 +694,8 @@ void Step3ProtocolWidget::update_summary_banner() {
 
 void Step3ProtocolWidget::set_alert_highlights(
     const std::map<ines::workflow::Cible, ines::workflow::Surlignage>& h,
-    const std::vector<std::pair<int, ines::workflow::Surlignage>>& points) {
+    const std::vector<std::pair<int, ines::workflow::Surlignage>>& points,
+    const std::vector<ines::workflow::Proposition>& fixes) {
     using ines::workflow::Cible;
     const std::pair<Cible, QWidget*> fields[] = {
         {Cible::VOLUME, volume_spin_},       {Cible::DEBIT, debit_spin_},
@@ -725,12 +731,48 @@ void Step3ProtocolWidget::set_alert_highlights(
                           QString::fromStdString(s.message.substr(0, s.message.find(". "))).toHtmlEscaped(),
                           QString::fromUtf8(where[etape]));
     }
+    // Proposed fixes: the clinician clicks to apply; rules re-run through protocol_changed().
+    auto* bar = static_cast<QHBoxLayout*>(fix_bar_->layout());
+    while (QLayoutItem* item = bar->takeAt(0)) {
+        if (QWidget* w = item->widget()) w->deleteLater();  // may be the button being clicked
+        delete item;
+    }
+    if (!fixes.empty()) {
+        auto* lbl = new QLabel(QStringLiteral("<b>Corrections proposées :</b>"), fix_bar_);
+        bar->addWidget(lbl);
+    }
+    for (const auto& f : fixes) {
+        auto* btn = new QPushButton(QString::fromStdString(f.texte), fix_bar_);
+        btn->setToolTip(QStringLiteral("Répond à %1. Proposition : à valider par le médecin.").arg(QString::fromStdString(f.code)));
+        btn->setStyleSheet(QStringLiteral("QPushButton { background: #ECFDF3; color: #05603A; border: 1px solid #6CE9A6; "
+                                          "border-radius: 5px; padding: 5px 10px; font-weight: 600; }"
+                                          "QPushButton:hover { background: #D1FADF; }"));
+        btn->setEnabled(!read_only_);
+        connect(btn, &QPushButton::clicked, this, [this, f]() { apply_fix(f); });
+        bar->addWidget(btn);
+    }
+    bar->addStretch(1);
+    fix_bar_->setVisible(!fixes.empty());
+
     alert_banner_->setVisible(!lines.isEmpty());
     alert_banner_->setText(QStringLiteral("<b>À vérifier</b> (en rouge : bloquant ; en jaune : avertissement à confirmer)<br>") +
                            lines.join(QStringLiteral("<br>")));
     alert_banner_->setStyleSheet(QStringLiteral("QLabel { background: %1; border: 1px solid %2; border-radius: 6px; padding: 8px; }")
                                      .arg(any_block ? QStringLiteral("#FEF3F2") : QStringLiteral("#FFFBEB"),
                                           any_block ? QStringLiteral("#FECDCA") : QStringLiteral("#FCD34D")));
+}
+
+void Step3ProtocolWidget::apply_fix(const ines::workflow::Proposition& f) {
+    using ines::workflow::Action;
+    if (read_only_) return;
+    switch (f.action) {
+        case Action::DEBIT: debit_spin_->setValue(f.valeur); break;
+        case Action::VOLUME: volume_spin_->setValue(f.valeur); break;
+        case Action::RELAIS_SALINE: relais_saline_spin_->setValue(f.valeur); break;
+        case Action::CATHETER: set_combo_by_int_data(calibre_combo_, static_cast<int>(f.valeur)); break;
+        case Action::ALLER_ETAPE: emit go_to_step_requested(static_cast<int>(f.valeur)); return;
+    }
+    on_parameter_modified();  // re-evaluates the rules, which refreshes highlights and proposals
 }
 
 } // namespace ines::ui

@@ -475,6 +475,8 @@ void MainWindow::setup_ui() {
             this, &MainWindow::on_request_switch_to_mri);
     connect(step3_, &Step3ProtocolWidget::protocol_changed,
             this, &MainWindow::on_protocol_changed);
+    connect(step3_, &Step3ProtocolWidget::go_to_step_requested,
+            this, &MainWindow::on_step_selected);
     connect(step4_, &Step4VerificationWidget::evaluations_updated,
             this, &MainWindow::on_evaluations_updated);
     connect(step4_, &Step4VerificationWidget::back_to_protocol_requested,
@@ -1037,7 +1039,10 @@ void MainWindow::update_stepper_styles(int active_step) {
                                 : std::map<ines::workflow::Cible, ines::workflow::Surlignage>{};
     step3_->set_alert_highlights(highlights, (verification_seen_ && !locked)
                                                  ? ines::workflow::points_a_verifier(examen_.evaluations)
-                                                 : std::vector<std::pair<int, ines::workflow::Surlignage>>{});
+                                                 : std::vector<std::pair<int, ines::workflow::Surlignage>>{},
+                                 (verification_seen_ && !locked)
+                                     ? ines::workflow::propositions(examen_, examen_.evaluations)
+                                     : std::vector<ines::workflow::Proposition>{});
     std::array<int, 3> step_level{};  // 0 none, 1 avertissement, 2 bloquante
     for (const auto& [cible, s] : highlights) {
         auto& lvl = step_level[static_cast<std::size_t>(ines::workflow::etape_de(cible))];

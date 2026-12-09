@@ -19,6 +19,7 @@
 #include "core/rules/rules_engine.hpp"
 #include "core/storage/database.hpp"
 #include "core/workflow/alert_targets.hpp"
+#include "core/workflow/propositions.hpp"
 #include "core/workflow/worklist.hpp"
 #include "patient_digital_twin.hpp"
 
@@ -999,4 +1000,51 @@ TEST(AlertTargetTests, UnresolvedAlertsOutlineTheirFields) {
     EXPECT_EQ(pts[0].first, 2);
     EXPECT_EQ(pts[2].second.code, "R-MED-01");
     EXPECT_EQ(pts[2].first, 0);
+}
+
+// Proposed fixes must actually clear the alerts they answer once applied.
+TEST(PropositionTests, ApplyingProposedFixesClearsProtocolBlocks) {
+    using ines::workflow::Action;
+    const RulesEngine engine = load_canonical_engine();
+    Examen ex = make_base_ctp_exam();
+    ex.protocole = ines::math::preset_for_type(TypeExamen::BRAIN_CT);  // bounds 50-80 mL, 2-3 mL/s, 20 G
+    ex.type = TypeExamen::BRAIN_CT;
+    ex.protocole.debit_ml_s = 6.0;   // R-PAR-01
+    ex.protocole.calibre_g = 22;     // R-PAR-04
+    ex.protocole.relais_saline_ml = 70.0;  // R-PAR-07
+    auto evals = engine.evaluate(ex, kTodayIso);
+    auto fired = [&](const char* code) {
+        return std::any_of(evals.begin(), evals.end(), [&](const auto& e) { return e.regle_code == code; });
+    };
+    ASSERT_TRUE(fired("R-PAR-01"));
+    ASSERT_TRUE(fired("R-PAR-04"));
+    // Proposals agree with each other: the catheter is sized for the corrected flow (3 mL/s -> protocol's 20 G).
+    for (const auto& p : ines::workflow::propositions(ex, evals)) {
+        if (p.action == Action::CATHETER) EXPECT_EQ(static_cast<int>(p.valeur), 20);
+    }
+
+    // Apply until nothing mechanical is left to propose (each step re-evaluates, as the UI does).
+    for (int round = 0; round < 3; ++round) {
+        for (const auto& p : ines::workflow::propositions(ex, evals)) {
+            if (p.action == Action::DEBIT) ex.protocole.debit_ml_s = p.valeur;
+            if (p.action == Action::VOLUME) ex.protocole.volume_ml = p.valeur;
+            if (p.action == Action::CATHETER) ex.protocole.calibre_g = static_cast<int>(p.valeur);
+            if (p.action == Action::RELAIS_SALINE) ex.protocole.relais_saline_ml = p.valeur;
+        }
+        evals = engine.evaluate(ex, kTodayIso);
+    }
+    EXPECT_FALSE(fired("R-PAR-01"));
+    EXPECT_FALSE(fired("R-PAR-04"));
+    EXPECT_FALSE(fired("R-PAR-07"));
+    EXPECT_DOUBLE_EQ(ex.protocole.debit_ml_s, 3.0);  // nearest allowed value, not an arbitrary one
+}
+
+TEST(PropositionTests, ClinicalJudgementAlertsGetNoAutomaticFix) {
+    Examen ex = make_base_ctp_exam();
+    EvaluationRegle renal;
+    renal.regle_code = "R-REN-03";
+    renal.niveau = NiveauAlerte::AVERTISSEMENT;
+    EvaluationRegle metformin = renal;
+    metformin.regle_code = "R-MED-01";
+    EXPECT_TRUE(ines::workflow::propositions(ex, {renal, metformin}).empty());
 }

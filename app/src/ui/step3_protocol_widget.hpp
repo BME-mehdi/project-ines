@@ -7,6 +7,7 @@
 
 #include "core/domain/types.hpp"
 #include "core/workflow/alert_targets.hpp"
+#include "core/workflow/propositions.hpp"
 
 #include <map>
 
@@ -50,15 +51,18 @@ public:
 
     /** @brief Enables or disables all editable controls in the widget. */
     void set_read_only(bool ro);
+    void apply_fix(const ines::workflow::Proposition& f);
 
     /// Outlines the fields step-4 alerts point at (red = Bloquante, yellow = Avertissement to maintain) and
     /// lists every point to check, including those on steps 1-2, in a banner. Empty map clears everything.
     void set_alert_highlights(const std::map<ines::workflow::Cible, ines::workflow::Surlignage>& h,
-                              const std::vector<std::pair<int, ines::workflow::Surlignage>>& points);
+                              const std::vector<std::pair<int, ines::workflow::Surlignage>>& points,
+                              const std::vector<ines::workflow::Proposition>& fixes = {});
 
 signals:
     /** @brief Emitted whenever the user modifies any protocol parameter. */
     void protocol_changed();
+    void go_to_step_requested(int step_index);
 
 private slots:
     void on_preset_changed(int index);
@@ -84,6 +88,7 @@ private:
     QComboBox* preset_combo_ = nullptr;
     QLabel* reference_label_ = nullptr;
     QLabel* alert_banner_ = nullptr;
+    QWidget* fix_bar_ = nullptr;
 
 
     QDoubleSpinBox* volume_spin_ = nullptr;

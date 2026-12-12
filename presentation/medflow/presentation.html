@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MedFlow — Produits de contraste iodés en scanner cérébral</title>
+<style>
+/* ===========================================
+   VIEWPORT FITTING: MANDATORY BASE STYLES
+   =========================================== */
+html, body { height: 100%; overflow-x: hidden; }
+html { scroll-snap-type: y mandatory; scroll-behavior: smooth; }
+.slide {
+  width: 100vw; height: 100vh; height: 100dvh; overflow: hidden;
+  scroll-snap-align: start; display: flex; flex-direction: column; position: relative;
+}
+.slide-content {
+  flex: 1; display: flex; flex-direction: column; justify-content: center;
+  max-height: 100%; overflow: hidden; padding: var(--slide-padding);
+}
+:root {
+  --title-size: clamp(1.5rem, 5.5vw, 6rem);
+  --h2-size: clamp(1.25rem, 3vw, 3.4rem);
+  --h3-size: clamp(1rem, 1.9vw, 2.1rem);
+  --body-size: clamp(0.8rem, 1.55vw, 1.75rem);
+  --small-size: clamp(0.62rem, 0.85vw, 1rem);
+  --slide-padding: clamp(1rem, 4vw, 4rem);
+  --content-gap: clamp(0.5rem, 2vw, 2rem);
+  --element-gap: clamp(0.25rem, 1vw, 1rem);
+}
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: clamp(0.5rem, 1.5vw, 1rem); }
+img { max-width: 100%; object-fit: contain; }
+@media (max-height: 700px) {
+  :root { --slide-padding: clamp(0.75rem, 3vw, 2rem); --content-gap: clamp(0.4rem, 1.5vw, 1rem);
+          --title-size: clamp(1.25rem, 4.5vw, 2.5rem); --h2-size: clamp(1rem, 3vw, 1.75rem); }
+}
+@media (max-height: 600px) {
+  :root { --slide-padding: clamp(0.5rem, 2.5vw, 1.5rem); --content-gap: clamp(0.3rem, 1vw, 0.75rem);
+          --title-size: clamp(1.1rem, 4vw, 2rem); --body-size: clamp(0.7rem, 1.2vw, 0.95rem); }
+  .nav-dots, .keyboard-hint, .decorative { display: none; }
+}
+@media (max-height: 500px) {
+  :root { --slide-padding: clamp(0.4rem, 2vw, 1rem); --title-size: clamp(1rem, 3.5vw, 1.5rem);
+          --h2-size: clamp(0.9rem, 2.5vw, 1.25rem); --body-size: clamp(0.65rem, 1vw, 0.85rem); }
+}
+@media (max-width: 600px) { :root { --title-size: clamp(1.25rem, 7vw, 2.5rem); } .grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.2s !important; }
+  html { scroll-behavior: auto; }
+}
+
+/* ===========================================
+   MEDFLOW THEME — same palette as the app
+   =========================================== */
+:root {
+  --navy: #0F2942;      /* app top bar */
+  --blue: #0284C7;      /* active step, primary buttons */
+  --bg: #F4F7FB;        /* app background */
+  --card: #FFFFFF;
+  --ink: #0F172A;
+  --muted: #64748B;
+  --line: #CBD5E1;
+  --red: #B42318;  --red-bg: #FEF3F2;   /* Bloquante */
+  --amber: #B45309; --amber-bg: #FFFBEB; /* Avertissement */
+  --info: #1D4ED8; --info-bg: #EFF6FF;  /* Information */
+  --green: #027A48; --green-bg: #ECFDF3;
+}
+* { box-sizing: border-box; margin: 0; }
+body { font-family: "Noto Sans", "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--ink); background: var(--bg); }
+.slide { background: var(--bg); }
+.slide.dark { background: var(--navy); color: #F8FAFC; }
+
+/* Top bar on content slides: echoes the app's navy header and 5-step stepper */
+.topbar { display: flex; align-items: center; gap: 0.8rem; padding: clamp(0.5rem, 1.2vh, 0.9rem) var(--slide-padding);
+  background: var(--navy); color: #E2E8F0; font-size: var(--small-size); }
+.topbar .brand { font-weight: 700; color: #fff; letter-spacing: 0.02em; }
+.topbar .section { opacity: 0.85; }
+.topbar .steps { margin-left: auto; display: flex; gap: 0.35rem; }
+.topbar .steps span { width: 1.6em; height: 1.6em; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid #334E68; color: #94A3B8; font-weight: 700; font-size: 0.85em; }
+.topbar .steps span.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+h1 { font-size: var(--title-size); line-height: 1.05; font-weight: 800; letter-spacing: -0.01em; }
+h2 { font-size: var(--h2-size); line-height: 1.15; font-weight: 750; color: var(--navy); margin-bottom: var(--content-gap); }
+.dark h2 { color: #fff; }
+h3 { font-size: var(--h3-size); font-weight: 700; color: var(--navy); }
+p, li { font-size: var(--body-size); line-height: 1.4; }
+.muted { color: var(--muted); }
+.source { position: absolute; left: var(--slide-padding); bottom: clamp(0.35rem, 1.2vh, 0.8rem);
+  font-size: var(--small-size); color: var(--muted); }
+.dark .source { color: #94A3B8; }
+
+/* Cards and pills */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: clamp(0.6rem, 1.6vw, 1.2rem); }
+.card h3 { margin-bottom: 0.35em; }
+.num { width: 2.1em; height: 2.1em; border-radius: 50%; background: var(--blue); color: #fff; font-weight: 800;
+  display: grid; place-items: center; font-size: var(--body-size); margin-bottom: 0.5em; }
+.pill { display: inline-block; padding: 0.15em 0.7em; border-radius: 999px; font-weight: 700; font-size: var(--small-size); }
+.pill.red { background: var(--red-bg); color: var(--red); border: 1px solid #FECDCA; }
+.pill.amber { background: var(--amber-bg); color: var(--amber); border: 1px solid #FCD34D; }
+.pill.info { background: var(--info-bg); color: var(--info); border: 1px solid #BFDBFE; }
+.pill.green { background: var(--green-bg); color: var(--green); border: 1px solid #6CE9A6; }
+.bar { margin-top: var(--content-gap); background: var(--navy); color: #fff; border-radius: 10px;
+  padding: clamp(0.5rem, 1.4vh, 0.9rem) clamp(0.8rem, 2vw, 1.4rem); font-weight: 700; font-size: var(--body-size); }
+.bar.red { background: var(--red); }
+.bar.green { background: var(--green); }
+
+/* Screenshot slides: image left, 2-4 short points right */
+.shot { display: grid; grid-template-columns: minmax(0, 2.3fr) minmax(0, 1fr); gap: var(--content-gap); align-items: center; }
+.shot.wide { grid-template-columns: 1fr; }
+.shot figure { margin: 0; }
+.shot img { width: 100%; max-height: 70vh; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  box-shadow: 0 6px 24px rgba(15, 41, 66, 0.10); }
+.shot.wide img { max-height: 62vh; }
+.stack { display: flex; flex-direction: column; gap: var(--content-gap); }
+.stack figure { margin: 0; }
+.stack img { width: 100%; max-height: 28vh; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  box-shadow: 0 6px 24px rgba(15, 41, 66, 0.10); }
+.stack figcaption { font-size: var(--body-size); color: var(--muted); margin-top: 0.3em; font-weight: 600; }
+.points { list-style: none; padding: 0; display: flex; flex-direction: column; gap: clamp(0.4rem, 1.4vh, 0.9rem); }
+.points li { padding-left: 1.1em; position: relative; }
+.points li::before { content: ""; position: absolute; left: 0; top: 0.5em; width: 0.5em; height: 0.5em; border-radius: 50%; background: var(--blue); }
+.points li.r::before { background: var(--red); } .points li.a::before { background: #D97706; }
+.points li.g::before { background: var(--green); } .points li.i::before { background: var(--info); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--content-gap); align-items: start; }
+.pair figure { margin: 0; }
+.pair figcaption { font-size: var(--small-size); color: var(--muted); margin-top: 0.4em; font-weight: 600; }
+.pair img { width: 100%; max-height: 50vh; border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  box-shadow: 0 6px 24px rgba(15, 41, 66, 0.10); }
+
+/* Tables */
+table { border-collapse: collapse; width: 100%; background: #fff; border-radius: 10px; overflow: hidden; font-size: var(--body-size); }
+th, td { padding: clamp(0.35rem, 1.1vh, 0.7rem) clamp(0.5rem, 1.2vw, 0.9rem); border-bottom: 1px solid var(--line); text-align: center; }
+th { background: var(--navy); color: #fff; font-weight: 700; }
+td:first-child, th:first-child { text-align: left; font-weight: 700; color: var(--navy); }
+th:first-child { color: #fff; }
+th.mf { background: var(--blue); }
+.ok { color: var(--green); font-weight: 800; } .no { color: var(--red); font-weight: 800; } .q { color: var(--muted); font-weight: 800; }
+.part { color: var(--amber); font-weight: 700; } .wait { color: var(--amber); font-weight: 800; }
+
+/* Stats */
+.stat { text-align: center; }
+.stat b { display: block; font-size: clamp(2rem, 7vw, 5.5rem); line-height: 1; color: var(--blue); font-weight: 800; }
+.stat span { font-size: var(--body-size); color: var(--muted); }
+
+/* Title slide */
+.title-wrap { display: grid; grid-template-columns: 1.4fr 1fr; gap: var(--content-gap); align-items: center; }
+.tagline { margin-top: 0.8em; font-size: var(--h3-size); color: #7DD3FC; font-weight: 700; letter-spacing: 0.04em; }
+.subtitle { margin-top: 0.4em; font-size: var(--h3-size); color: #CBD5E1; font-weight: 500; }
+.plan { list-style: none; padding: 0; display: flex; flex-direction: column; gap: clamp(0.3rem, 1.2vh, 0.7rem); }
+.plan li { display: flex; align-items: center; gap: 0.7em; color: #E2E8F0; }
+.plan li i { font-style: normal; width: 1.8em; height: 1.8em; border-radius: 50%; background: var(--blue); color: #fff;
+  display: grid; place-items: center; font-weight: 800; font-size: 0.85em; flex: none; }
+.decorative.rings { position: absolute; right: -10vmin; bottom: -10vmin; width: 55vmin; height: 55vmin; border-radius: 50%;
+  border: 2px solid rgba(2, 132, 199, 0.25); box-shadow: 0 0 0 6vmin rgba(2,132,199,0.06), 0 0 0 12vmin rgba(2,132,199,0.04); }
+
+/* Step diagram */
+.flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: clamp(0.3rem, 1vw, 0.8rem); }
+.flow .card { text-align: center; position: relative; }
+.flow .num { margin: 0 auto 0.5em; }
+
+/* Reveal animation */
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity 0.5s ease, transform 0.5s ease; }
+.slide.visible .reveal { opacity: 1; transform: none; }
+.slide.visible .reveal.d1 { transition-delay: 0.08s; } .slide.visible .reveal.d2 { transition-delay: 0.16s; }
+.slide.visible .reveal.d3 { transition-delay: 0.24s; }
+
+/* Progress + counter */
+.progress { position: fixed; top: 0; left: 0; height: 3px; background: var(--blue); z-index: 50; transition: width 0.3s ease; }
+.counter { position: fixed; right: clamp(0.6rem, 2vw, 1.4rem); bottom: clamp(0.35rem, 1.2vh, 0.8rem); z-index: 50;
+  font-size: var(--small-size); color: var(--muted); font-variant-numeric: tabular-nums; }
+.keyboard-hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0.6rem; font-size: var(--small-size);
+  color: var(--muted); z-index: 50; transition: opacity 0.6s; }
+@media (max-width: 760px) {
+  .shot, .pair, .title-wrap { grid-template-columns: 1fr; }
+  .flow { grid-template-columns: repeat(2, 1fr); }
+  .shot img { max-height: 38vh; } .pair img { max-height: 26vh; }
+}
+/* Very short screens (phone landscape): keep every slide inside one viewport. */
+@media (max-height: 450px) {
+  .flow { grid-template-columns: repeat(5, 1fr); }
+  .flow .card p, .grid .card p.muted, .topbar .steps { display: none; }
+  .card { padding: 0.35rem 0.5rem; }
+  .num { width: 1.5em; height: 1.5em; margin-bottom: 0.2em; }
+  h2 { margin-bottom: 0.35rem; }
+  .bar { margin-top: 0.35rem; padding: 0.25rem 0.6rem; }
+  .grid { gap: 0.35rem; }
+  .stat b { font-size: 1.8rem; }
+  .topbar { padding: 0.2rem 0.8rem; }
+  .pair, .shot { grid-template-columns: 1fr 1fr; }
+  .pair img { max-height: 48vh; } .shot img { max-height: 62vh; }
+  .pair figcaption { margin-top: 0.15em; }
+  .grid .card p { display: none; }
+  th, td { padding: 0.15rem 0.4rem; }
+}
+</style>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="counter" id="counter" aria-live="polite"></div>
+<div class="keyboard-hint" id="hint">← → ou molette pour naviguer</div>
+
+<main id="deck">
+
+<!-- 1 · Titre -->
+<section id="s1" class="slide dark" aria-label="Titre">
+  <div class="decorative rings"></div>
+  <div class="slide-content">
+    <div class="title-wrap">
+      <div class="reveal">
+        <h1>MedFlow</h1>
+        <p class="subtitle">Produits de contraste iodés en scanner cérébral</p>
+        <p class="tagline">Préparer · Vérifier · Tracer</p>
+      </div>
+      <ol class="plan reveal d2">
+        <li><i>1</i>Problématique</li>
+        <li><i>2</i>Consignes : voies et protocoles</li>
+        <li><i>3</i>Recherche bibliographique</li>
+        <li><i>4</i>La solution MedFlow</li>
+        <li><i>5</i>Parcours complet, de A à Z</li>
+        <li><i>6</i>Résultats et perspectives</li>
+      </ol>
+    </div>
+  </div>
+  <p class="source">Encadrement : Dr DKHIL · Décembre 2026 · Captures : application MedFlow, patients synthétiques</p>
+</section>
+
+<!-- 2 · Problématique -->
+<section id="s2" class="slide" aria-label="Problématique">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">1 · Problématique</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Avant chaque injection : cinq vérifications</h2>
+    <div class="flow reveal d1">
+      <div class="card"><div class="num">1</div><h3>Patient</h3><p class="muted">Allergie, rein, traitements</p></div>
+      <div class="card"><div class="num">2</div><h3>Produit</h3><p class="muted">≥ 350 mg I/mL, lot, péremption</p></div>
+      <div class="card"><div class="num">3</div><h3>Protocole</h3><p class="muted">Volume, débit, cathéter</p></div>
+      <div class="card"><div class="num">4</div><h3>Vérification</h3><p class="muted">Règles de sécurité</p></div>
+      <div class="card"><div class="num">5</div><h3>Traçabilité</h3><p class="muted">Lot, volume, incident</p></div>
+    </div>
+    <div class="bar red reveal d2">Répétitif · critique · souvent en urgence (Code AVC)</div>
+  </div>
+  <p class="source">Sources : SFR-CIRTACI, Rein et produits de contraste V2.4 ; consignes Dr DKHIL</p>
+</section>
+
+<!-- 3 · Question -->
+<section id="s3" class="slide" aria-label="Question">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">1 · Problématique</span></div>
+  <div class="slide-content">
+    <div class="card reveal" style="background:var(--navy);border:none;color:#fff">
+      <p style="font-size:var(--h3-size);font-weight:700">Préparer, vérifier et tracer chaque injection — sans ralentir, sans remplacer le médecin ?</p>
+    </div>
+    <div class="grid reveal d1" style="margin-top:var(--content-gap)">
+      <div class="card"><span class="pill info">C1</span><h3 style="margin-top:.4em">Moins d'oublis</h3></div>
+      <div class="card"><span class="pill info">C2</span><h3 style="margin-top:.4em">Protocoles standardisés</h3></div>
+      <div class="card"><span class="pill info">C3</span><h3 style="margin-top:.4em">Trace automatique</h3></div>
+      <div class="card"><span class="pill info">C4</span><h3 style="margin-top:.4em">Sans ralentir</h3></div>
+    </div>
+  </div>
+  <p class="source">Critères de réussite du cahier des charges (CONTEXT.md §1)</p>
+</section>
+
+<!-- 4 · Voies -->
+<section id="s4" class="slide" aria-label="Voies d'administration">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">2 · Consignes</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Voies d'administration</h2>
+    <div class="pair reveal d1">
+      <div class="card" style="border-color:var(--blue);border-width:2px">
+        <span class="pill info">Scanner (TDM)</span>
+        <h3 style="margin-top:.6em;font-size:var(--h2-size)">Intraveineuse — IV</h3>
+      </div>
+      <div class="card">
+        <span class="pill" style="background:#F1F5F9;color:var(--muted)">Angiographie conventionnelle</span>
+        <h3 style="margin-top:.6em;font-size:var(--h2-size);color:var(--muted)">Intra-artérielle — IA</h3>
+      </div>
+    </div>
+    <div class="bar reveal d2">MedFlow : voie IV uniquement</div>
+  </div>
+  <p class="source">Source : consignes Dr DKHIL (communication écrite, 2026)</p>
+</section>
+
+<!-- 5 · Protocoles -->
+<section id="s5" class="slide" aria-label="Protocoles cérébraux">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">2 · Consignes</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Protocoles d'injection cérébraux</h2>
+    <table class="reveal d1">
+      <tr><th></th><th>Angioscanner des TSA</th><th>Scanner de perfusion</th></tr>
+      <tr><td>Volume</td><td>80 mL</td><td>50 mL</td></tr>
+      <tr><td>Débit</td><td>3 mL/s</td><td>5–10 mL/s</td></tr>
+      <tr><td>Concentration</td><td>≥ 350 mg I/mL</td><td>≥ 350 mg I/mL</td></tr>
+    </table>
+    <div class="bar reveal d2">Préréglés dans MedFlow · fiches neuro 17–21 en complément</div>
+  </div>
+  <p class="source">Sources : consignes Dr DKHIL ; fiches neuroradiologie 17–21</p>
+</section>
+
+<!-- 6 · Biblio -->
+<section id="s6" class="slide" aria-label="Recherche bibliographique">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">3 · Recherche bibliographique</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Trois familles d'outils existants</h2>
+    <div class="grid reveal d1">
+      <div class="card"><h3>Logiciels d'injecteurs</h3><p>Contrast&amp;Care (Guerbet)<br>Certegra P3T (Bayer)</p><p class="muted" style="margin-top:.5em">Liés au matériel du fabricant</p></div>
+      <div class="card"><h3>Alertes dans le DPI</h3><p>Contrast RISK — cardiologie (2022)<br>Alerte électronique — TDM (Corée, 2023)</p><p class="muted" style="margin-top:.5em">Hors flux de la radiologie cérébrale</p></div>
+      <div class="card"><h3>Calculateurs et guides</h3><p>DFGe, dose, conduite à tenir</p><p class="muted" style="margin-top:.5em">Calculs isolés, sans traçabilité</p></div>
+    </div>
+  </div>
+  <p class="source">Sources : Guerbet ; Bayer ; James MT et al. 2022 ; Park S et al. 2023 · Recensement détaillé : Livrable 2</p>
+</section>
+
+<!-- 7 · Matrice -->
+<section id="s7" class="slide" aria-label="Comparaison">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">3 · Recherche bibliographique</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Aucun outil recensé ne couvre le parcours</h2>
+    <table class="reveal d1">
+      <tr><th></th><th>Injecteurs</th><th>Alertes DPI</th><th>Calculateurs</th><th class="mf">MedFlow</th></tr>
+      <tr><td>Protocoles neuro</td><td class="q">?</td><td class="no">✘</td><td class="no">✘</td><td class="ok">✔</td></tr>
+      <tr><td>Règles CIRTACI</td><td class="q">?</td><td class="no">✘</td><td class="no">✘</td><td class="ok">✔</td></tr>
+      <tr><td>IRA en cours</td><td class="q">?</td><td class="q">?</td><td class="no">✘</td><td class="ok">✔</td></tr>
+      <tr><td>Suivi après examen</td><td class="q">?</td><td class="ok">✔</td><td class="no">✘</td><td class="ok">✔</td></tr>
+      <tr><td>Traçabilité du lot</td><td class="ok">✔</td><td class="no">✘</td><td class="no">✘</td><td class="ok">✔</td></tr>
+      <tr><td>Sans matériel imposé</td><td class="no">✘</td><td class="no">✘</td><td class="part">partiel</td><td class="ok">✔</td></tr>
+    </table>
+  </div>
+  <p class="source">? = non documenté dans les sources consultées</p>
+</section>
+
+<!-- 8 · Solution -->
+<section id="s8" class="slide" aria-label="La solution">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">4 · La solution</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Cinq étapes = cinq vérifications</h2>
+    <div class="flow reveal d1">
+      <div class="card"><div class="num">1</div><h3>Patient</h3></div>
+      <div class="card"><div class="num">2</div><h3>Produit</h3></div>
+      <div class="card"><div class="num">3</div><h3>Protocole</h3></div>
+      <div class="card"><div class="num">4</div><h3>Vérification et signature</h3></div>
+      <div class="card"><div class="num">5</div><h3>Injection et suivi</h3></div>
+    </div>
+    <div class="grid reveal d2" style="margin-top:var(--content-gap)">
+      <div class="card"><span class="pill info">Médecin</span><p style="margin-top:.4em">Prescrit et signe</p></div>
+      <div class="card"><span class="pill info">Manipulateur</span><p style="margin-top:.4em">Injecte et trace</p></div>
+      <div class="card"><span class="pill info">Administrateur</span><p style="margin-top:.4em">Comptes, catalogue, audit</p></div>
+    </div>
+    <div class="bar green reveal d3">L'outil propose — le médecin décide et signe</div>
+  </div>
+</section>
+
+<!-- 9 · Première mise en service -->
+<section id="s9" class="slide" aria-label="Première mise en service">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — A · Installation</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">A · Première mise en service</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/premiere.png" alt="Création du compte administrateur au premier lancement" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>Aucun compte livré</li>
+        <li>L'administrateur crée les comptes</li>
+        <li>Mot de passe ≥ 12 caractères</li>
+        <li>Stockage PBKDF2 salé</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 10 · Connexion -->
+<section id="s10" class="slide" aria-label="Connexion">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — B · Connexion</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">B · Connexion</h2>
+    <div class="shot">
+      <figure class="reveal d1" style="max-width:60vh"><img src="assets/crops/connexion.png" alt="Écran de connexion" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>Un compte par personne, un rôle</li>
+        <li class="r">Verrouillage après 5 échecs</li>
+        <li>Chaque connexion tracée</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 11 · Accueil -->
+<section id="s11" class="slide" aria-label="Accueil selon le rôle">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — C · Accueil</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">C · Accueil selon le rôle</h2>
+    <div class="stack reveal d1">
+      <figure><img src="assets/crops/accueil_medecin.png" alt="Accueil médecin : demandes du service" loading="lazy"><figcaption>Médecin : demandes à compléter, à signer, à suivre</figcaption></figure>
+      <figure><img src="assets/crops/accueil_manipulateur.png" alt="Accueil manipulateur : injections à réaliser" loading="lazy"><figcaption>Manipulateur : prescriptions signées à injecter</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- 12 · Patient DFGe -->
+<section id="s12" class="slide" aria-label="Étape 1 : DFGe">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 1 · Patient</span><span class="steps"><span class="on">1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">1 · DFGe calculé, dosage contrôlé</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/patient_dfg.png" alt="Bilan rénal : CKD-EPI 2021, DFGe 29, dosage valide" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>CKD-EPI 2021 · Schwartz &lt; 18 ans</li>
+        <li>Validité : 7 j (aigu) · 3 mois</li>
+        <li class="a">DFGe &lt; 30 signalé</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Sources : Inker LA et al. 2021 ; Schwartz GJ et al. 2009 ; SFR-CIRTACI V2.4</p>
+</section>
+
+<!-- 13 · Facteurs -->
+<section id="s13" class="slide" aria-label="Étape 1 : facteurs de risque">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 1 · Patient</span><span class="steps"><span class="on">1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">1 · Seuls les vrais facteurs de risque</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/patient_profil.png" alt="Profil de risque rénal" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li class="a">IRC, IRA, déshydratation…</li>
+        <li>Diabète, HTA, metformine : dépistage, non indépendants</li>
+        <li>« Pourquoi ? » sur chaque ligne</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Source : SFR-CIRTACI, Rein et produits de contraste V2.4 §III</p>
+</section>
+
+<!-- 14 · IRA -->
+<section id="s14" class="slide" aria-label="Étape 1 : IRA en cours">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 1 · Patient</span><span class="steps"><span class="on">1</span><span>2</span><span>3</span><span>4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">1 · IRA en cours détectée</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/ira_en_cours.png" alt="Créatinine 80 puis 140 µmol/L : IRA KDIGO stade 1" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li class="r">Critères KDIGO sur l'historique</li>
+        <li>DFGe marqué non fiable</li>
+        <li class="i">DFG cinétique à titre indicatif</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Sources : Khwaja A, KDIGO 2012 ; Chen S 2013 · Cas synthétique N3</p>
+</section>
+
+<!-- 15 · Produit -->
+<section id="s15" class="slide" aria-label="Étape 2 : produit">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 2 · Produit</span><span class="steps"><span>1</span><span class="on">2</span><span>3</span><span>4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">2 · Catalogue des produits enregistrés</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/produit.png" alt="Catalogue : Omnipaque 350 sélectionné, lot et péremption" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>≥ 350 mg I/mL · basse osmolalité</li>
+        <li>Lot et péremption repris</li>
+        <li>Panneau « Décision » en direct</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Sources : PCT / ANMPS ; consignes Dr DKHIL</p>
+</section>
+
+<!-- 16 · Allergie -->
+<section id="s16" class="slide" aria-label="Étape 2 : allergie">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 2 · Produit</span><span class="steps"><span>1</span><span class="on">2</span><span>3</span><span>4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">2 · Allergie : alternatives par règles</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/allergie.png" alt="Alternatives en cas d'allergie à l'Omnipaque" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li class="r">Même molécule : bloqué</li>
+        <li class="g">Autre groupe d'épitopes proposé</li>
+        <li>Aucun score inventé</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Source : Lerondeau B et al. 2016 · Cas synthétique Q8</p>
+</section>
+
+<!-- 17 · Protocole -->
+<section id="s17" class="slide" aria-label="Étape 3 : protocole">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 3 · Protocole</span><span class="steps"><span>1</span><span>2</span><span class="on">3</span><span>4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">3 · Protocole préréglé, calculs automatiques</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/protocole.png" alt="Protocole : bornes, dose d'iode, durée, hydratation" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>Bornes de la fiche affichées</li>
+        <li>Dose d'iode · durée</li>
+        <li class="a">Hydratation 7–15 mL/kg si DFGe &lt; 30</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Sources : fiche neuro 17 ; SFR-CIRTACI V2.4 §VII · Cas synthétique Q4</p>
+</section>
+
+<!-- 18 · Erreur détectée -->
+<section id="s18" class="slide" aria-label="Étape 3 : erreur détectée">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 3 · Protocole</span><span class="steps"><span>1</span><span>2</span><span class="on">3</span><span>4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">3 · Erreur de saisie : détectée en direct</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/controle_avant.png" alt="Débit 6 mL/s et cathéter 22 G en rouge, corrections proposées" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li class="r">Champ fautif en rouge</li>
+        <li>« À vérifier » : quoi et où</li>
+        <li class="g">Corrections proposées</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Cas de démonstration dérivé de Q4 : débit 6 mL/s et cathéter 22 G saisis par erreur</p>
+</section>
+
+<!-- 18b · Corrigé -->
+<section id="s19" class="slide" aria-label="Étape 3 : corrigé en un clic">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 3 · Protocole</span><span class="steps"><span>1</span><span>2</span><span class="on">3</span><span>4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">3 · Corrigé en un clic</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/controle_apres.png" alt="Après correction : 3 mL/s et 20 G, plus de rouge" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li class="g">3 mL/s · 20 G</li>
+        <li>Plus de rouge</li>
+        <li class="a">Reste : à confirmer avec un motif</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Le médecin applique ou ignore chaque proposition</p>
+</section>
+
+<!-- 19 · Vérification -->
+<section id="s20" class="slide" aria-label="Étape 4 : vérification">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 4 · Vérification</span><span class="steps"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">4 · Trois niveaux, un motif, une signature</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/verification.png" alt="Deux avertissements maintenus avec motif" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li class="r"><span class="pill red">Bloquante</span> empêche la signature</li>
+        <li class="a"><span class="pill amber">Avertissement</span> motif écrit</li>
+        <li class="i"><span class="pill info">Information</span> pour mémoire</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Source : Décret 93-1155 (code de déontologie médicale) · Cas synthétique Q4</p>
+</section>
+
+<!-- 20 · Bloquante -->
+<section id="s21" class="slide" aria-label="Étape 4 : alerte bloquante">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 4 · Vérification</span><span class="steps"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">4 · Alerte bloquante</h2>
+    <div class="shot wide">
+      <figure class="reveal d1"><img src="assets/crops/bloquante.png" alt="Allergie à la même molécule : signature impossible" loading="lazy"></figure>
+    </div>
+    <div class="bar red reveal d2">Allergie à la même molécule : signature impossible</div>
+  </div>
+  <p class="source">Source : Lerondeau B et al. 2016 · Cas synthétique Q8</p>
+</section>
+
+<!-- 21 · Pourquoi -->
+<section id="s22" class="slide" aria-label="Pourquoi ?">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 4 · Vérification</span><span class="steps"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">4 · Chaque alerte cite sa source</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/pourquoi.png" alt="Fenêtre Pourquoi : raison, source, section, version" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>Raison</li>
+        <li>Source et section</li>
+        <li>Version et date de revue</li>
+        <li class="g">44 règles, hors du code</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 22 · Code AVC -->
+<section id="s23" class="slide" aria-label="Code AVC">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Urgence</span><span class="steps"><span>1</span><span>2</span><span>3</span><span class="on">4</span><span>5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Code AVC : jamais bloqué</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/code_avc.png" alt="Code AVC : avertissements maintenus avec motif" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>Pas d'attente de créatinine</li>
+        <li class="a">Décision motivée et tracée</li>
+        <li class="i">Contrôle à 48–72 h programmé</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Source : SFR-CIRTACI V2.4 §VI.2 · Cas synthétique N2</p>
+</section>
+
+<!-- 23 · Traçabilité -->
+<section id="s24" class="slide" aria-label="Étape 5 : traçabilité">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Étape 5 · Injection et suivi</span><span class="steps"><span>1</span><span>2</span><span>3</span><span>4</span><span class="on">5</span></span></div>
+  <div class="slide-content">
+    <h2 class="reveal">5 · Injection tracée, suivi programmé</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/tracabilite.png" alt="Plan de prévention, lot, volume, créatinine de contrôle" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>Plan de prévention sourcé</li>
+        <li class="r">Lot et volume obligatoires</li>
+        <li class="a">Créatinine à 48–72 h</li>
+        <li>PDF · FHIR R4 · fiche CNPV</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Sources : SFR-CIRTACI V2.4 ; ACR–NKF 2020 · Cas synthétique Q4</p>
+</section>
+
+<!-- 24 · Administration -->
+<section id="s25" class="slide" aria-label="Administration et audit">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">5 · Parcours — Administration</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Administration et audit</h2>
+    <div class="shot">
+      <figure class="reveal d1"><img src="assets/crops/administration.png" alt="Console d'administration : utilisateurs, produits, règles, journal" loading="lazy"></figure>
+      <ul class="points reveal d2">
+        <li>Comptes et rôles</li>
+        <li>Produits et lots</li>
+        <li>Règles et protocoles</li>
+        <li class="g">Journal chaîné SHA-256</li>
+      </ul>
+    </div>
+  </div>
+  <p class="source">Cadre : Loi 2004-63 (données personnelles) ; Loi 2000-83 (signature électronique)</p>
+</section>
+
+<!-- 25 · Validation -->
+<section id="s26" class="slide" aria-label="Validation">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">6 · Résultats</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Validation</h2>
+    <div class="grid reveal d1">
+      <div class="card stat"><b>60</b><span>tests automatisés</span></div>
+      <div class="card stat"><b>19/19</b><span>cas cliniques conformes</span></div>
+      <div class="card stat"><b style="color:var(--green)">0</b><span>contre-indication manquée</span></div>
+    </div>
+    <div class="bar reveal d2" style="background:var(--amber)">Cohérence interne — pas une validation clinique</div>
+  </div>
+  <p class="source">Cas : quiz du cours + neuro-imagerie, synthétiques · docs/VALIDATION_REPORT.md</p>
+</section>
+
+<!-- 26 · Bilan -->
+<section id="s27" class="slide" aria-label="Bilan">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">6 · Résultats</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Le problème est-il résolu ?</h2>
+    <table class="reveal d1">
+      <tr><th>Critère</th><th>Réponse MedFlow</th><th></th></tr>
+      <tr><td>C1 Moins d'oublis</td><td>5 étapes guidées, 44 règles</td><td class="ok">✔</td></tr>
+      <tr><td>C2 Protocoles standardisés</td><td>Préréglages bornés, corrections proposées</td><td class="ok">✔</td></tr>
+      <tr><td>C3 Trace automatique</td><td>Lot, volume, signature, audit</td><td class="ok">✔</td></tr>
+      <tr><td>C4 Sans ralentir</td><td>Code AVC sans attente — à mesurer</td><td class="wait">⧗</td></tr>
+      <tr><td>Le médecin décide</td><td>Motif et signature</td><td class="ok">✔</td></tr>
+    </table>
+  </div>
+  <p class="source">⧗ : non encore mesuré</p>
+</section>
+
+<!-- 27 · Perspectives -->
+<section id="s28" class="slide" aria-label="Perspectives">
+  <div class="topbar"><span class="brand">MedFlow</span><span class="section">6 · Perspectives</span></div>
+  <div class="slide-content">
+    <h2 class="reveal">Perspectives</h2>
+    <div class="grid reveal d1">
+      <div class="card"><div class="num">1</div><h3>Étude au service</h3><p class="muted">Mesurer C4, chronométré</p></div>
+      <div class="card"><div class="num">2</div><h3>Créatinine du labo</h3><p class="muted">Réception HL7, sans ressaisie</p></div>
+      <div class="card"><div class="num">3</div><h3>Règles partagées</h3><p class="muted">CQL / FHIR</p></div>
+      <div class="card"><div class="num">4</div><h3>Évaluation ANMPS</h3><p class="muted">Avant tout usage clinique</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 28 · Merci -->
+<section id="s29" class="slide dark" aria-label="Merci">
+  <div class="decorative rings"></div>
+  <div class="slide-content">
+    <h1 class="reveal">Merci.</h1>
+    <p class="subtitle reveal d1">Questions ?</p>
+    <p class="tagline reveal d2">Démonstration : medflow_demo.mp4</p>
+  </div>
+  <p class="source">MedFlow aide la décision ; il ne remplace pas le jugement du médecin.</p>
+</section>
+
+</main>
+
+<script>
+/* Presentation controller: keyboard, wheel, touch, progress, counter, reveal-on-enter. */
+class Deck {
+  constructor() {
+    this.slides = Array.from(document.querySelectorAll('.slide'));
+    this.index = 0;
+    this.locked = false;
+    this.progress = document.getElementById('progress');
+    this.counter = document.getElementById('counter');
+    this.hint = document.getElementById('hint');
+    this.observe();
+    this.bind();
+    this.update();
+  }
+  observe() {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting && e.intersectionRatio > 0.55) {
+          e.target.classList.add('visible');
+          this.index = this.slides.indexOf(e.target);
+          this.update();
+        }
+      });
+    }, { threshold: [0.55] });
+    this.slides.forEach((s) => io.observe(s));
+  }
+  go(i) {
+    this.index = Math.max(0, Math.min(this.slides.length - 1, i));
+    this.slides[this.index].scrollIntoView({ behavior: 'smooth' });
+    this.update();
+  }
+  update() {
+    const n = this.slides.length;
+    this.progress.style.width = ((this.index + 1) / n * 100) + '%';
+    this.counter.textContent = (this.index + 1) + ' / ' + n;
+    if (this.index > 0) this.hint.style.opacity = '0';
+  }
+  bind() {
+    document.addEventListener('keydown', (e) => {
+      if (['ArrowRight', 'ArrowDown', 'PageDown', ' '].includes(e.key)) { e.preventDefault(); this.go(this.index + 1); }
+      if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); this.go(this.index - 1); }
+      if (e.key === 'Home') { e.preventDefault(); this.go(0); }
+      if (e.key === 'End') { e.preventDefault(); this.go(this.slides.length - 1); }
+    });
+    window.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      if (this.locked || Math.abs(e.deltaY) < 20) return;
+      this.locked = true;
+      this.go(this.index + (e.deltaY > 0 ? 1 : -1));
+      setTimeout(() => { this.locked = false; }, 650);
+    }, { passive: false });
+    let y0 = null;
+    window.addEventListener('touchstart', (e) => { y0 = e.touches[0].clientY; }, { passive: true });
+    window.addEventListener('touchend', (e) => {
+      if (y0 === null) return;
+      const dy = y0 - e.changedTouches[0].clientY;
+      if (Math.abs(dy) > 50) this.go(this.index + (dy > 0 ? 1 : -1));
+      y0 = null;
+    }, { passive: true });
+  }
+}
+/* ?slide=N : show one slide, fully revealed, no motion (screenshots, video frames, printing one slide). */
+const only = new URLSearchParams(location.search).get('slide');
+if (only) {
+  document.documentElement.style.scrollSnapType = 'none';
+  document.querySelectorAll('.slide').forEach((sl, i) => {
+    if (i + 1 !== Number(only)) sl.style.display = 'none';
+    sl.classList.add('visible');
+  });
+  document.querySelectorAll('.reveal').forEach((r) => { r.style.transition = 'none'; });
+  document.querySelectorAll('.keyboard-hint').forEach((h) => { h.style.display = 'none'; });
+  document.querySelectorAll('img').forEach((im) => { im.loading = 'eager'; });
+} else {
+  new Deck();
+}
+
+/* ?check : self-test used by the build check (overflow + images), result in <body data-check>. */
+if (location.search.includes('check')) {
+  document.querySelectorAll('img').forEach((im) => { im.loading = 'eager'; });
+  window.addEventListener('load', () => {
+    const problems = [];
+    document.querySelectorAll('.slide').forEach((sl, i) => {
+      const c = sl.querySelector('.slide-content');
+      const over = c.scrollHeight - c.clientHeight;
+      const broken = [...sl.querySelectorAll('img')].filter((im) => !im.complete || im.naturalWidth === 0).length;
+      if (over > 2 || broken) problems.push({ slide: i + 1, over, broken });
+    });
+    document.body.dataset.check = JSON.stringify({ w: innerWidth, h: innerHeight, problems });
+  });
+}
+</script>
+</body>
+</html>

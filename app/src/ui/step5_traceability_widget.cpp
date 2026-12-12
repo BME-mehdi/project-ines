@@ -606,7 +606,7 @@ void Step5TraceabilityWidget::on_export_pdf() {
         "th { background-color: #F1F5F9; font-weight: bold; }"
         ".meta { color: #475569; font-size: 8.5pt; }"
         "</style></head><body>"
-        "<h1>INES-CDSS · Fiche Hospitalière de Traçabilité &amp; Surveillance CT</h1>"
+        "<h1>MedFlow · Fiche Hospitalière de Traçabilité &amp; Surveillance CT</h1>"
         "<p class='meta'>Édité le %1  |  Examen : %2  |  Statut : %3  |  Urgence vitale : %4</p>"
         "<h2>1. Identification Patient</h2>"
         "<table>"

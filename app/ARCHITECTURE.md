@@ -52,5 +52,5 @@ cd /home/mehdi/Documents/project-ines/app
 cmake -B build -G Ninja
 cmake --build build
 ctest --test-dir build --output-on-failure
-./build/ines_contrast_app
+./build/medflow
 ```

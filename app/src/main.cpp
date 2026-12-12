@@ -1,18 +1,26 @@
 #include <QApplication>
 #include <QCoreApplication>
+#include <QDate>
 #include <QDir>
 #include <QFileInfo>
+#include <QLibraryInfo>
+#include <QLocale>
+#include <QTranslator>
 #include <QMessageBox>
 #include <QStandardPaths>
 #include <QStringList>
 
+#include <algorithm>
 #include <exception>
+#include <memory>
 #include <optional>
 #include <string>
 #include <type_traits>
 
 #include "core/domain/types.hpp"
 #include "core/storage/database.hpp"
+#include "core/rules/rules_engine.hpp"
+#include "ui/admin_panel_widget.hpp"
 #include "ui/login_dialog.hpp"
 #include "ui/main_window.hpp"
 #include "ui/ui_helpers.hpp"
@@ -152,7 +160,7 @@ QString clinical_light_stylesheet() {
 }
 
 // --capture <vignette.json> <outdir>: headless screenshots for the deck (synthetic data, in-memory DB).
-int run_capture(const std::string& vignette_path, const QString& outdir) {
+int run_capture(const std::string& vignette_path, const QString& outdir, bool extras) {
     const std::string data_dir = resolve_runtime_data_dir();
     ines::storage::Database db(":memory:");
     db.seed_product_catalog(data_dir + "/products_tunisia.json");
@@ -173,27 +181,110 @@ int run_capture(const std::string& vignette_path, const QString& outdir) {
     win.resize(1280, 720);
     win.show();
     ines::ui::pinned_today() = QDate::fromString(QString::fromStdString(v->today), Qt::ISODate);
-    return win.capture_screens(v->examen, outdir, QString::fromStdString(v->id)) ? 0 : 1;
+    const bool ok = win.capture_screens(v->examen, outdir, QString::fromStdString(v->id));
+    if (!extras || !ok) return ok ? 0 : 1;
+
+    // --capture-extras: the screens around the workflow (same in-memory DB, so the signed exam is listed).
+    auto save = [&](QWidget* w, const char* name) {
+        w->show();
+        QCoreApplication::processEvents();
+        return w->grab().save(QDir(outdir).filePath(QString::fromLatin1(name) + QStringLiteral(".png")));
+    };
+    bool all = true;
+    {
+        ines::ui::LoginDialog login(db);
+        all = save(&login, "connexion") && all;
+    }
+    {
+        const std::unique_ptr<QDialog> first(ines::ui::make_first_admin_dialog(db));
+        all = save(first.get(), "premiere_mise_en_service") && all;
+    }
+    {
+        ines::domain::Utilisateur tech{"USR_TECH_CAPTURE", "Manipulateur (synthétique)", "tech.capture", "",
+                                       ines::domain::Role::TECHNICIEN, true};
+        ines::ui::MainWindow tech_win(db, tech, data_dir);
+        tech_win.resize(1280, 720);
+        all = save(&tech_win, "accueil_manipulateur") && all;
+    }
+    {
+        ines::domain::Utilisateur admin{"USR_ADMIN_CAPTURE", "Administrateur (synthétique)", "admin.capture", "",
+                                        ines::domain::Role::ADMIN, true};
+        db.upsert_user(admin, "Capture-Synthetique-01", "SYSTEM", "capture");  // so the user table is not empty
+        db.upsert_user({"USR_MED_CAPTURE", "Médecin (synthétique)", "medecin.capture", "", ines::domain::Role::MEDECIN, true},
+                       "Capture-Synthetique-02", "SYSTEM", "capture");
+        db.upsert_user({"USR_TECH_CAPTURE", "Manipulateur (synthétique)", "tech.capture", "", ines::domain::Role::TECHNICIEN, true},
+                       "Capture-Synthetique-03", "SYSTEM", "capture");
+        ines::rules::RulesEngine engine;
+        engine.load_from_json(data_dir + "/rules.json");
+        ines::ui::AdminPanelWidget panel(db, engine, ines::math::load_protocols_from_json(data_dir + "/protocols.json"), admin);
+        panel.resize(1280, 720);
+        all = save(&panel, "administration") && all;
+    }
+    return all ? 0 : 1;
+}
+
+// --seed-demo <vignette_dir>: adds the synthetic test cases as demo patients with draft requests to the user's
+// database. Never runs by itself (a fresh install stays empty); accounts untouched; idempotent.
+int run_seed_demo(const QString& vignette_dir) {
+    const std::string data_dir = resolve_runtime_data_dir();
+    QString app_data_dir = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    QDir().mkpath(app_data_dir);
+    ines::storage::Database db(QDir(app_data_dir).filePath(QStringLiteral("ines_tunisia.sqlite")).toStdString());
+    db.seed_product_catalog(data_dir + "/products_tunisia.json");
+    const auto products = ines::storage::load_products_from_json(data_dir + "/products_tunisia.json");
+    const auto protocols = ines::math::load_protocols_from_json(data_dir + "/protocols.json");
+    std::vector<std::string> known;
+    for (const auto& p : db.list_patients()) known.push_back(p.id);
+    int added = 0;
+    const QStringList files = QDir(vignette_dir).entryList({QStringLiteral("*.json")}, QDir::Files, QDir::Name);
+    for (const QString& f : files) {
+        std::string err;
+        auto v = ines::vignette::load_vignette(QDir(vignette_dir).filePath(f).toStdString(), products, protocols, &err);
+        if (!v) { std::fprintf(stderr, "seed-demo: %s: %s\n", qPrintable(f), err.c_str()); continue; }
+        auto ex = v->examen;
+        if (std::find(known.begin(), known.end(), ex.patient.id) != known.end()) continue;
+        ex.id = "DEMO_" + v->id;
+        ex.statut = ines::domain::StatutExamen::BROUILLON;
+        ex.workflow_step = "VERIFICATION";
+        ex.date_prevue_iso = QDate::currentDate().toString(Qt::ISODate).toStdString();
+        db.save_patient(ex.patient, "SYSTEM", "Démonstration");
+        db.save_examen(ex, "SYSTEM", "Démonstration");
+        ++added;
+    }
+    std::printf("seed-demo: %d patients de démonstration ajoutés (%lld fichiers)\n", added, static_cast<long long>(files.size()));
+    return 0;
 }
 
 } // namespace
 
 int main(int argc, char* argv[]) {
-    const bool capture = argc == 4 && std::strcmp(argv[1], "--capture") == 0;
+    const bool extras = argc == 4 && std::strcmp(argv[1], "--capture-extras") == 0;
+    const bool capture = extras || (argc == 4 && std::strcmp(argv[1], "--capture") == 0);
     if (capture) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
         qputenv("QT_SCALE_FACTOR", "1.5"); // 1280x720 layout rendered at 1920x1080: legible on slides
     }
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName(QStringLiteral("INES-Tunisia"));
+    // Kept as the data-location key (existing databases); the product is shown as MedFlow.
     QCoreApplication::setApplicationName(QStringLiteral("InesContrastCDSS"));
+    QGuiApplication::setApplicationDisplayName(QStringLiteral("MedFlow"));
     QCoreApplication::setApplicationVersion(QStringLiteral("1.0.0"));
 
+    // Qt's own buttons and dialogs (Annuler, Oui/Non...) in French.
+    QTranslator qt_fr;
+    if (qt_fr.load(QLocale(QLocale::French), QStringLiteral("qtbase"), QStringLiteral("_"),
+                   QLibraryInfo::path(QLibraryInfo::TranslationsPath))) {
+        app.installTranslator(&qt_fr);
+    }
     app.setStyle(QStringLiteral("Fusion"));
     app.setStyleSheet(clinical_light_stylesheet());
 
+    if (argc == 3 && std::strcmp(argv[1], "--seed-demo") == 0) {
+        return run_seed_demo(QString::fromLocal8Bit(argv[2]));
+    }
     if (capture) {
-        return run_capture(argv[2], QString::fromLocal8Bit(argv[3]));
+        return run_capture(argv[2], QString::fromLocal8Bit(argv[3]), extras);
     }
 
     const std::string data_dir = resolve_runtime_data_dir();

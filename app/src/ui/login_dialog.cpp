@@ -4,6 +4,8 @@
 #include <QFormLayout>
 #include <QFrame>
 #include <QUuid>
+
+#include <memory>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -22,7 +24,7 @@ ines::domain::Utilisateur LoginDialog::authenticated_user() const {
 }
 
 void LoginDialog::setup_ui() {
-    setWindowTitle(QStringLiteral("Connexion · Inès Contrast CDSS"));
+    setWindowTitle(QStringLiteral("Connexion · MedFlow"));
     setModal(true);
     setMinimumWidth(460);
 
@@ -50,7 +52,7 @@ void LoginDialog::setup_ui() {
 
     auto* header_box = new QVBoxLayout();
     header_box->setSpacing(3);
-    auto* title = new QLabel(QStringLiteral("Inès Contrast CDSS"), this);
+    auto* title = new QLabel(QStringLiteral("MedFlow"), this);
     title->setObjectName(QStringLiteral("title"));
     auto* subtitle = new QLabel(
         QStringLiteral("Aide à la décision clinique · Imagerie neurovasculaire & produits de contraste iodés"),
@@ -139,9 +141,10 @@ void LoginDialog::attempt_login() {
     accept();
 }
 
-bool create_first_admin(ines::storage::Database& db, QWidget* parent) {
-    QDialog dlg(parent);
-    dlg.setWindowTitle(QStringLiteral("Première mise en service · Inès Contrast CDSS"));
+QDialog* make_first_admin_dialog(ines::storage::Database& db, QWidget* parent) {
+    auto* dlgp = new QDialog(parent);
+    QDialog& dlg = *dlgp;
+    dlg.setWindowTitle(QStringLiteral("Première mise en service · MedFlow"));
     dlg.setMinimumWidth(480);
     auto* v = new QVBoxLayout(&dlg);
     auto* intro = new QLabel(QStringLiteral(
@@ -172,8 +175,8 @@ bool create_first_admin(ines::storage::Database& db, QWidget* parent) {
     create->setDefault(true);
     v->addWidget(buttons);
     QObject::connect(buttons, &QDialogButtonBox::rejected, &dlg, &QDialog::reject);
-    QObject::connect(create, &QPushButton::clicked, &dlg, [&]() {
-        auto fail = [&](const QString& msg) { error->setText(msg); error->show(); };
+    QObject::connect(create, &QPushButton::clicked, dlgp, [dlgp, error, nom, login, pwd, pwd2, &db]() {
+        auto fail = [error](const QString& msg) { error->setText(msg); error->show(); };
         if (nom->text().trimmed().isEmpty() || login->text().trimmed().isEmpty())
             return fail(QStringLiteral("Le nom et l'identifiant sont obligatoires."));
         if (pwd->text() != pwd2->text()) return fail(QStringLiteral("Les deux mots de passe diffèrent."));
@@ -187,9 +190,15 @@ bool create_first_admin(ines::storage::Database& db, QWidget* parent) {
         u.actif = true;
         if (!db.upsert_user(u, pwd->text().toStdString(), "SYSTEM", "Première mise en service"))
             return fail(QStringLiteral("Enregistrement impossible. Réessayez."));
-        dlg.accept();
+        dlgp->accept();
     });
-    return dlg.exec() == QDialog::Accepted;
+    return dlgp;
 }
+
+bool create_first_admin(ines::storage::Database& db, QWidget* parent) {
+    const std::unique_ptr<QDialog> dlg(make_first_admin_dialog(db, parent));
+    return dlg->exec() == QDialog::Accepted;
+}
+
 
 } // namespace ines::ui

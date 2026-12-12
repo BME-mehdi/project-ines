@@ -78,7 +78,7 @@ AdminPanelWidget::AdminPanelWidget(ines::storage::Database& db,
       protocols_(protocols),
       actor_(actor),
       is_admin_(actor.role == ines::domain::Role::ADMIN && actor.actif) {
-    setWindowTitle(QStringLiteral("INES — Administration, Règles CDSS & Journal d'Audit SHA-256"));
+    setWindowTitle(QStringLiteral("MedFlow — Administration et journal d'audit"));
     resize(1120, 740);
     setup_ui();
     refresh_users_table();
@@ -159,11 +159,11 @@ QWidget* AdminPanelWidget::build_users_tab() {
     user_password_edit_->setPlaceholderText(QStringLiteral("Obligatoire si nouveau compte"));
 
     user_role_combo_ = new QComboBox(form_group);
-    user_role_combo_->addItem(QStringLiteral("MEDECIN"),
+    user_role_combo_->addItem(QStringLiteral("Médecin"),
                               static_cast<int>(ines::domain::Role::MEDECIN));
-    user_role_combo_->addItem(QStringLiteral("TECHNICIEN"),
+    user_role_combo_->addItem(QStringLiteral("Manipulateur"),
                               static_cast<int>(ines::domain::Role::TECHNICIEN));
-    user_role_combo_->addItem(QStringLiteral("ADMIN"),
+    user_role_combo_->addItem(QStringLiteral("Administrateur"),
                               static_cast<int>(ines::domain::Role::ADMIN));
 
     user_active_check_ = new QCheckBox(QStringLiteral("Compte actif"), form_group);

@@ -1348,7 +1348,7 @@ void Database::seed_product_catalog(const std::string& products_json_path) {
     }
 
     if (seeded_any) {
-        append_audit("SYSTEM", "Système INES", "SEED_CATALOG", "DATABASE",
+        append_audit("SYSTEM", "Système MedFlow", "SEED_CATALOG", "DATABASE",
                      "SEED", "Chargement du catalogue des produits de contraste");
     }
 

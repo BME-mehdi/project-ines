@@ -45,5 +45,7 @@ private:
 
 /// First launch (no account yet): asks for the service administrator. Returns false if cancelled.
 bool create_first_admin(ines::storage::Database& db, QWidget* parent = nullptr);
+/// The same dialog, not shown (used by --capture-extras for screenshots).
+QDialog* make_first_admin_dialog(ines::storage::Database& db, QWidget* parent = nullptr);
 
 } // namespace ines::ui

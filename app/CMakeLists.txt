@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(InesContrastCDSS VERSION 1.0.0 LANGUAGES CXX)
+project(MedFlow VERSION 1.0.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -55,9 +55,9 @@ set(UI_SOURCES
     src/ui/main_window.cpp
     src/ui/provenance_dialog.cpp
 )
-add_executable(ines_contrast_app ${UI_SOURCES})
-target_link_libraries(ines_contrast_app PRIVATE ines_core Qt6::Widgets Qt6::PrintSupport)
-target_compile_options(ines_contrast_app PRIVATE -Wall -Wextra)
+add_executable(medflow ${UI_SOURCES})
+target_link_libraries(medflow PRIVATE ines_core Qt6::Widgets Qt6::PrintSupport)
+target_compile_options(medflow PRIVATE -Wall -Wextra)
 
 enable_testing()
 add_executable(ines_tests tests/test_core_suite.cpp tests/test_renal.cpp tests/test_vignettes.cpp)

@@ -1,7 +1,7 @@
 [
   {
     "code": "R-TUN-01",
-    "domaine": "Legal / Consent",
+    "domaine": "Légal / Consentement",
     "description": "Trigger: !consent_obtained && !is_vital_emergency — Consentement éclairé ou consentement du tuteur légal (mineur) non recueilli hors urgence vitale.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -16,7 +16,7 @@
   },
   {
     "code": "R-TUN-02",
-    "domaine": "Legal / Emergency",
+    "domaine": "Légal / Urgence",
     "description": "Trigger: !consent_obtained && is_vital_emergency — Dérogation d'urgence vitale activée sans consentement préalable.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -31,7 +31,7 @@
   },
   {
     "code": "R-TUN-03",
-    "domaine": "Legal / Responsibility",
+    "domaine": "Légal / Responsabilité",
     "description": "Trigger: has_acknowledged_warnings && (clinician_id == null || override_rationale == \"\") — Identité du médecin ou justification écrite manquante lors d'un acquittement ou d'une dérogation.",
     "niveau": "BLOQUANTE",
     "overridable": "NO",
@@ -46,7 +46,7 @@
   },
   {
     "code": "R-DAT-01",
-    "domaine": "Data Completeness",
+    "domaine": "Données incomplètes",
     "description": "Trigger: missing age, sex, weight_kg, product_id, catheter_g, allergy_status, OR (creatinine != null && creatinine_date == null), OR ((age < 18 || route == \"IA_1ST_PASS\") && height_cm == null) — Données obligatoires patient ou examen incomplètes.",
     "niveau": "BLOQUANTE",
     "overridable": "NO",
@@ -61,7 +61,7 @@
   },
   {
     "code": "R-ALL-01",
-    "domaine": "Allergy (Immediate)",
+    "domaine": "Allergie (immédiate)",
     "description": "Trigger: documented_icm_allergy == true && (culprit_molecule == product.molecule || skin_test_positive_for_product) — Hypersensibilité immédiate documentée à la molécule sélectionnée ou test cutané positif.",
     "niveau": "BLOQUANTE",
     "overridable": "VITAL_EMERGENCY_ONLY",
@@ -76,7 +76,7 @@
   },
   {
     "code": "R-ALL-02",
-    "domaine": "Allergy (Cross-Risk)",
+    "domaine": "Allergie (risque croisé)",
     "description": "Trigger: documented_icm_allergy == true && culprit_molecule != product.molecule && !skin_test_positive_for_product — Antécédent de réaction immédiate à un autre PCI.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -91,7 +91,7 @@
   },
   {
     "code": "R-PRO-01",
-    "domaine": "Product Osmolality",
+    "domaine": "Produit / Osmolalité",
     "description": "Trigger: product.osmolality_class == \"HIGH\" — Produit de contraste iodé de haute osmolalité interdit.",
     "niveau": "BLOQUANTE",
     "overridable": "NO",
@@ -106,7 +106,7 @@
   },
   {
     "code": "R-PRO-02",
-    "domaine": "Product Concentration",
+    "domaine": "Produit / Concentration",
     "description": "Trigger: preset in [CTP, TSA_CTA, CTA_ART, CTA_VEN, BRAIN_CT, BRAIN_DEATH] && product.concentration_mg_ml < 350 — Concentration iodée inférieure à 350 mg I/mL pour un protocole cérébral.",
     "niveau": "BLOQUANTE",
     "overridable": "NO",
@@ -121,7 +121,7 @@
   },
   {
     "code": "R-PRO-03",
-    "domaine": "Product Expiry",
+    "domaine": "Produit / Péremption",
     "description": "Trigger: product.expiry_date != null && product.expiry_date < today — Date de péremption du lot dépassée.",
     "niveau": "BLOQUANTE",
     "overridable": "NO",
@@ -136,7 +136,7 @@
   },
   {
     "code": "R-PAR-01",
-    "domaine": "Protocol Flow Bounds",
+    "domaine": "Protocole / Débit hors bornes",
     "description": "Trigger: age >= 18 && flow outside preset bounds (CTP: 5.0–10.0; TSA/CTA_ART/CTA_VEN: 3.0–4.0; BRAIN_CT: 2.0–3.0; BRAIN_DEATH: 3.0 mL/s) — Débit d'injection adulte hors bornes du protocole.",
     "niveau": "BLOQUANTE",
     "overridable": "VITAL_EMERGENCY_ONLY",
@@ -151,7 +151,7 @@
   },
   {
     "code": "R-PAR-02",
-    "domaine": "Protocol Volume Bounds",
+    "domaine": "Protocole / Volume hors bornes",
     "description": "Trigger: age >= 18 && volume outside preset bounds (CTP: 35–50; TSA/CTA_ART/CTA_VEN: 60–80; BRAIN_CT: 50–80 mL) — Volume de PDC adulte hors bornes du protocole.",
     "niveau": "BLOQUANTE",
     "overridable": "VITAL_EMERGENCY_ONLY",
@@ -166,7 +166,7 @@
   },
   {
     "code": "R-PAR-03",
-    "domaine": "ALADA / Pediatric Band",
+    "domaine": "ALADA / Pédiatrie",
     "description": "Trigger: (age < 18) || (preset == \"CTP\" && 35 <= volume < 50) || (preset in [TSA_CTA, CTA_ART, CTA_VEN] && 60 <= volume < 80) — Volume réduit ALADA chez l'adulte ou adaptation pédiatrique.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -181,7 +181,7 @@
   },
   {
     "code": "R-PAR-04",
-    "domaine": "Catheter Safety (Hard)",
+    "domaine": "Cathéter / Sécurité",
     "description": "Trigger: age >= 18 && ((CTP && catheter_g >= 20) || (flow > 5.0 && catheter_g >= 18) || (TSA/CTA && catheter_g >= 22) || (BRAIN_CT && catheter_g >= 22)) — Calibre de cathéter insuffisant pour le débit ou le protocole.",
     "niveau": "BLOQUANTE",
     "overridable": "NO",
@@ -196,7 +196,7 @@
   },
   {
     "code": "R-PAR-05",
-    "domaine": "Catheter Advisory",
+    "domaine": "Cathéter / Conseil",
     "description": "Trigger: (CTP && flow <= 5.0 && catheter_g == 18) || (preset in [TSA_CTA, CTA_ART, CTA_VEN] && catheter_g == 20) — Calibre inférieur à la recommandation optimale.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -211,7 +211,7 @@
   },
   {
     "code": "R-PAR-06",
-    "domaine": "Brain-Death Criteria",
+    "domaine": "Mort encéphalique / Critères",
     "description": "Trigger: preset == \"BRAIN_DEATH\" && (PAM <= 65 || diurèse <= 100 || PVC not in [6,8] || délai < 6 h || !injecteur_automatique || |volume - 2.0*weight_kg| > 0.1*weight_kg) — Critères SFNR de mort encéphalique non remplis.",
     "niveau": "BLOQUANTE",
     "overridable": "NO",
@@ -226,7 +226,7 @@
   },
   {
     "code": "R-PAR-07",
-    "domaine": "Saline Chaser Bounds",
+    "domaine": "Relais NaCl hors bornes",
     "description": "Trigger: saline_chaser_ml > 0 && (saline_chaser_ml < 20 || saline_chaser_ml > 50) — Volume du relais sérum physiologique hors plage recommandée (20–50 mL).",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -241,7 +241,7 @@
   },
   {
     "code": "R-REN-01",
-    "domaine": "Creatinine Screen",
+    "domaine": "Créatinine / Dépistage",
     "description": "Trigger: !is_vital_emergency && creatinine == null && (ckd || aki || hypertension || diabetes || renal_surgery || proteinuria || lupus) — Dépistage rénal requis hors urgence vitale sur terrain à risque.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -256,7 +256,7 @@
   },
   {
     "code": "R-REN-02",
-    "domaine": "Creatinine Validity",
+    "domaine": "Créatinine / Validité",
     "description": "Trigger: creatinine != null && creatinine_date != null && ((is_hospitalized_or_acute && age_days > 7) || (!is_hospitalized_or_acute && age_days > 90)) — Bilan rénal périmé.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -271,7 +271,7 @@
   },
   {
     "code": "R-REN-03",
-    "domaine": "eGFR Risk (IV / 2nd-pass IA)",
+    "domaine": "Risque rénal (IV / IA 2e passage)",
     "description": "Trigger: route in [IV, IA_2ND_PASS] && !is_hemodialysis_or_anuric_pd && ((egfr != null && egfr < 30) || suspected_aki) — Risque d'IRA-PC en voie IV ou IA 2e passage.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -286,7 +286,7 @@
   },
   {
     "code": "R-REN-04",
-    "domaine": "eGFR Risk (1st-pass IA)",
+    "domaine": "Risque rénal (IA 1er passage)",
     "description": "Trigger: route == \"IA_1ST_PASS\" && !is_hemodialysis_or_anuric_pd && ((egfr != null && egfr < 45) || suspected_aki || ESUR dose ratio exceeded) — Risque d'IRA-PC en voie artérielle 1er passage.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -301,7 +301,7 @@
   },
   {
     "code": "R-REN-05",
-    "domaine": "Hydration Adaptation",
+    "domaine": "Hydratation / Adaptation",
     "description": "Trigger: hydration_indicated && (heart_failure || (egfr != null && egfr < 15) || fluid_overload_risk) — Risque de surcharge hydrosodée nécessitant une adaptation de l'hydratation IV.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -316,7 +316,7 @@
   },
   {
     "code": "R-REN-06",
-    "domaine": "Myeloma",
+    "domaine": "Myélome",
     "description": "Trigger: myeloma == true && (egfr == null || egfr >= 30) && !suspected_aki — Myélome sans insuffisance rénale.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -331,7 +331,7 @@
   },
   {
     "code": "R-REN-07",
-    "domaine": "Hemodialysis",
+    "domaine": "Hémodialyse",
     "description": "Trigger: dialysis_type == \"HEMODIALYSIS\" — Patient en hémodialyse chronique.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -346,7 +346,7 @@
   },
   {
     "code": "R-REN-08",
-    "domaine": "Peritoneal Dialysis",
+    "domaine": "Dialyse péritonéale",
     "description": "Trigger: dialysis_type == \"PERITONEAL_WITH_DIURESIS\" — Patient en dialyse péritonéale avec diurèse résiduelle.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -361,7 +361,7 @@
   },
   {
     "code": "R-REN-09",
-    "domaine": "Emergency Unknown eGFR",
+    "domaine": "Urgence / DFGe inconnu",
     "description": "Trigger: is_vital_emergency && creatinine == null && (known_renal_disease || aki) — Urgence vitale sans créatininémie chez un patient avec pathologie rénale connue.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -376,7 +376,7 @@
   },
   {
     "code": "R-REN-10",
-    "domaine": "Marked Dehydration",
+    "domaine": "Déshydratation marquée",
     "description": "Trigger: hypovolemia_or_dehydration == true && !hydration_indicated — Hypovolémie ou déshydratation marquée sans hydratation déjà déclenchée.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -391,7 +391,7 @@
   },
   {
     "code": "R-DEL-01",
-    "domaine": "Inter-Injection Delay",
+    "domaine": "Délai entre injections",
     "description": "Trigger: hours_since_last_icm != null && (((egfr >= 30 || egfr == null) && no dialysis && hours < 4) || ((egfr < 30 || dialysis) && hours < 48)) — Délai minimal entre deux injections iodées non respecté.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -406,7 +406,7 @@
   },
   {
     "code": "R-MED-01",
-    "domaine": "Metformin Stop",
+    "domaine": "Metformine / Arrêt",
     "description": "Trigger: on_metformin && (route == \"IA_1ST_PASS\" || suspected_aki || (egfr != null && egfr < 30)) — Suspension de metformine requise pendant 48 h.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -421,7 +421,7 @@
   },
   {
     "code": "R-MED-02",
-    "domaine": "Metformin Continue",
+    "domaine": "Metformine / Poursuite",
     "description": "Trigger: on_metformin && route in [IV, IA_2ND_PASS] && !suspected_aki && egfr != null && egfr >= 30 — Poursuite de la metformine autorisée.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -436,7 +436,7 @@
   },
   {
     "code": "R-MED-03",
-    "domaine": "NSAIDs",
+    "domaine": "AINS",
     "description": "Trigger: on_nsaids && (suspected_aki || (egfr != null && egfr < 30)) — Prise d'AINS avec DFG < 30 ou IRA suspectée.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -451,7 +451,7 @@
   },
   {
     "code": "R-MED-04",
-    "domaine": "ACEi / ARB",
+    "domaine": "IEC / ARA2",
     "description": "Trigger: on_acei_arb && hypovolemia_or_dehydration — IEC / ARA2 en contexte d'hypovolémie ou de déshydratation.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -466,7 +466,7 @@
   },
   {
     "code": "R-MED-05",
-    "domaine": "Diuretics",
+    "domaine": "Diurétiques",
     "description": "Trigger: on_diuretics && ((egfr != null && egfr < 30) || hypovolemia_or_dehydration) — Diurétiques avec DFG < 30 ou hypovolémie.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -481,7 +481,7 @@
   },
   {
     "code": "R-TRA-01",
-    "domaine": "Post-Injection Safety",
+    "domaine": "Surveillance post-injection",
     "description": "Trigger: validated == true — Surveillance clinique post-injection obligatoire pendant 30 minutes.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -496,7 +496,7 @@
   },
   {
     "code": "R-TRA-02",
-    "domaine": "CNPV Incident Export",
+    "domaine": "Incident / Déclaration CNPV",
     "description": "Trigger: adverse_event_occurred == true — Réaction ou incident indésirable nécessitant une déclaration CNPV.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -511,7 +511,7 @@
   },
   {
     "code": "R-TRA-03",
-    "domaine": "Traceability Sign-Off",
+    "domaine": "Traçabilité / Lot et volume",
     "description": "Trigger: step == \"TRACABILITE\" && (lot_number == \"\" || actual_volume_ml <= 0) — Numéro de lot et volume réel requis avant clôture et signature.",
     "niveau": "BLOQUANTE",
     "overridable": "NO",
@@ -526,7 +526,7 @@
   },
   {
     "code": "R-REN-11",
-    "domaine": "Renal / Code AVC",
+    "domaine": "Rénal / Code AVC",
     "description": "Trigger: is_vital_emergency && creatinine == null && !known_renal_disease && !aki — Voie rapide Code AVC : créatinine en attente.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -541,7 +541,7 @@
   },
   {
     "code": "R-REN-12",
-    "domaine": "Renal / IRA en cours",
+    "domaine": "Rénal / IRA en cours",
     "description": "Trigger: creatinine history meets KDIGO (rise >= 26.5 umol/L within 48 h or >= 1.5x baseline within 7 days) — IRA en cours détectée.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -556,7 +556,7 @@
   },
   {
     "code": "R-REN-13",
-    "domaine": "Renal / Réanimation",
+    "domaine": "Rénal / Réanimation",
     "description": "Trigger: icu && route in [IV, IA_2ND_PASS] && 30 <= egfr < 45 — Patient de réanimation avec DFGe 30–44.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -571,7 +571,7 @@
   },
   {
     "code": "R-REN-14",
-    "domaine": "Renal / Suivi",
+    "domaine": "Rénal / Suivi",
     "description": "Trigger: at-risk patient (hydration indicated, AKI, dehydration, ICU eGFR < 45) or emergency without creatinine — Créatinine de contrôle à 48–72 h.",
     "niveau": "INFORMATION",
     "overridable": "NA",
@@ -586,7 +586,7 @@
   },
   {
     "code": "R-REN-15",
-    "domaine": "Renal / IRA-PC",
+    "domaine": "Rénal / IRA-PC",
     "description": "Trigger: follow-up creatinine vs pre-exam baseline: rise >= 26.5 umol/L or >= 1.5x within 48–72 h — IRA associée au produit de contraste.",
     "niveau": "AVERTISSEMENT",
     "overridable": "ACKNOWLEDGE",
@@ -631,7 +631,7 @@
   },
   {
     "code": "R-ALL-03",
-    "domaine": "Allergy / Fruits de mer",
+    "domaine": "Allergie / Fruits de mer",
     "description": "Trigger: seafood or \"iodine\" allergy declared — not an ICM allergy.",
     "niveau": "INFORMATION",
     "overridable": "NA",

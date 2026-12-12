@@ -27,7 +27,7 @@ class Step4VerificationWidget;
 class Step5TraceabilityWidget;
 
 /**
- * @brief Main 5-step clinical workflow window for INES Contrast CDSS.
+ * @brief Main 5-step clinical workflow window for MedFlow.
  *
  * Orchestrates patient selection, RBAC enforcement (MEDECIN / TECHNICIEN / ADMIN),
  * live 35-rule CDSS re-evaluation, electronic SHA-256 validation, post-injection

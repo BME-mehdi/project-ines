@@ -1,0 +1,41 @@
+{
+  "id": "CORR",
+  "titre": "Mongi (Q4) avec débit 6 mL/s et cathéter 22 G saisis par erreur — démonstration des corrections proposées",
+  "today": "2026-11-27",
+  "source": "CONTRAST-QUEST (cas du quiz, fichier source absent du dépôt : données reprises du tableau du brief) ; verdict CIRTACI V2.4",
+  "notes": "Diabète et HTA doivent apparaître dans « évalués mais non indépendants » (vérifié par test unitaire du profil).",
+  "patient": {
+    "nom": "Mongi S. (synthétique)",
+    "age": 50,
+    "sexe": "M",
+    "poids_kg": 82,
+    "taille_cm": 170,
+    "antecedents": [
+      "hta",
+      "diabete",
+      "metformine"
+    ],
+    "contexte_aigu": true,
+    "creatinine_umol_l": 230.7,
+    "date_creatinine": "2026-11-26"
+  },
+  "examen": {
+    "protocole": "BRAIN_CT",
+    "produit": "OMNIPAQUE_350",
+    "voie": "IV",
+    "debit_ml_s": 6.0,
+    "calibre_g": 22
+  },
+  "attendu": {
+    "verdict": "PRECAUTIONS",
+    "doit_declencher": [
+      "R-REN-03",
+      "R-MED-01"
+    ],
+    "plan_contient": [
+      "Metformine : arrêt",
+      "Hydratation IV 7–15 mL/kg"
+    ],
+    "dfg": 29
+  }
+}

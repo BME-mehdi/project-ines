@@ -123,7 +123,7 @@ MainWindow::MainWindow(ines::storage::Database& db,
       db_(db),
       user_(user),
       data_dir_(data_dir) {
-    setWindowTitle(QStringLiteral("INES Contrast CDSS — Aide à la Décision Produits de Contraste (Tunisie)"));
+    setWindowTitle(QStringLiteral("MedFlow — Produits de contraste iodés en scanner cérébral"));
     resize(1340, 860);
 
     if (!data_dir_.empty()) {

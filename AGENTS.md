@@ -11,7 +11,7 @@ Prerequisites: CMake ≥ 3.22, Ninja, a C++20 compiler, Qt 6 (Core, Widgets, Pri
 ```bash
 cmake -S app -B app/build -G Ninja && cmake --build app/build   # build the Qt app and tests
 (cd app/build && ctest)                                          # unit tests + vignettes (writes vignette_results.md)
-app/build/ines_contrast_app --capture app/tests/vignettes/N3.json presentation/assets/screens  # synthetic screenshots
+app/build/medflow --capture app/tests/vignettes/N3.json presentation/assets/screens  # synthetic screenshots
 (cd presentation && npm install && node build_deck.js)          # rebuild Presentation_PCI_IRA.pptx
 ```
 
